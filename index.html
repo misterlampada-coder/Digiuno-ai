@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Digiuno Tracker">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="Digiuno Tracker">
+    <meta name="description" content="Monitoraggio del digiuno intermittente, fasi metaboliche, idratazione e backup JSON offline.">
+    <title>Digiuno Tracker - PWA Digiuno Intermittente</title>
+
+    <!-- Link PWA popolati dinamicamente all'avvio tramite Canvas & Blob URL -->
+    <link id="pwa-favicon" rel="icon" type="image/png">
+    <link id="pwa-apple-icon" rel="apple-touch-icon">
+    <link id="pwa-manifest" rel="manifest">
+
+    <!-- Caricamento Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Supporto safe-area per dispositivi con notch / barra gesture */
+        body {
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+        }
+        .safe-bottom-nav {
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            height: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
+
+    <!-- Contenitore Principale Responsive -->
+    <div class="w-full max-w-lg mx-auto flex-1 flex flex-col px-4 pt-4 sm:px-6">
+        
+        <!-- Banner Installazione Rapida PWA (Mostrato automaticamente quando beforeinstallprompt è disponibile) -->
+        <div id="topInstallBanner" class="hidden mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/20 via-cyan-500/15 to-indigo-500/20 border border-emerald-500/40 shadow-lg shadow-emerald-500/10 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0 shadow-md">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.4">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-xs font-extrabold text-white truncate">Installa App sul Telefono</p>
+                    <p class="text-[11px] text-emerald-300/90 truncate">Accesso rapido e funzionamento 100% offline</p>
+                </div>
+            </div>
+            <button onclick="triggerPwaInstall()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shrink-0 transition active:scale-95">
+                Installa
+            </button>
+        </div>
+
+        <!-- Header App -->
+        <header class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-slate-900 border border-emerald-500/30 flex items-center justify-center shadow-lg shadow-emerald-500/15 text-emerald-400">
+                    <!-- Icona Clessidra / Cerchio Luminoso -->
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" class="text-emerald-500/40"></circle>
+                        <path d="M8 6h8"></path>
+                        <path d="M8 18h8"></path>
+                        <path d="M9 6c0 3 3 4.5 3 6s-3 3-3 6"></path>
+                        <path d="M15 6c0 3-3 4.5-3 6s3 3 3 6"></path>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">Digiuno Tracker</h1>
+                        <span id="standaloneBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            App Installata • Offline Ready
+                        </span>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-400">Chetosi, Autofagia & Benessere</p>
+                </div>
+            </div>
+
+            <!-- Pulsante Rapido Backup / Installa -->
+            <button id="headerActionBtn" onclick="handleHeaderQuickAction()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-400 transition">
+                <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span id="headerActionLabel">Installa</span>
+            </button>
+        </header>
+
+        <!-- ==================== SCHEDA 1: TIMER ==================== -->
+        <main id="tab-timer" class="flex-1 flex flex-col gap-4">
+            
+            <!-- Selettore Protocolli -->
+            <section class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-4 border border-slate-800/80 shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Protocollo Digiuno</span>
+                    <span id="protocolBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">16:8 Classico</span>
+                </div>
+                <div class="grid grid-cols-5 gap-1.5" id="protocolButtons">
+                    <button data-hours="16" data-mode="fixed" data-label="16:8 Classico" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">16:8</button>
+                    <button data-hours="18" data-mode="fixed" data-label="18:6 Avanzato" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">18:6</button>
+                    <button data-hours="20" data-mode="fixed" data-label="20:4 Warrior" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">20:4</button>
+                    <button data-hours="23" data-mode="fixed" data-label="OMAD (23:1)" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">OMAD</button>
+                    <button data-hours="24" data-mode="open" data-label="Libero (24h+)" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">Libero</button>
+                </div>
+            </section>
+
+            <!-- Card Timer Circolare Interattivo -->
+            <section class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-xl flex flex-col items-center relative">
+                
+                <!-- Badge Fase Metabolica Corrente -->
+                <button onclick="switchTab('phases')" class="group mb-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800/90 border border-slate-700/70 text-xs font-medium transition hover:border-cyan-500/50">
+                    <span id="stageDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                    <span id="stageTitle" class="text-slate-200 font-semibold">Pronto per iniziare</span>
+                    <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-400 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+
+                <!-- Anello SVG con Gradiente Smeraldo-Ciano -->
+                <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center my-1">
+                    <svg class="w-full h-full -rotate-90 transform" viewBox="0 0 260 260">
+                        <defs>
+                            <linearGradient id="fastRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#10b981" />
+                                <stop offset="55%" stop-color="#06b6d4" />
+                                <stop offset="100%" stop-color="#38bdf8" />
+                            </linearGradient>
+                        </defs>
+                        <!-- Traccia Sfondo -->
+                        <circle cx="130" cy="130" r="112" stroke="currentColor" stroke-width="14" fill="transparent" class="text-slate-800/90" />
+                        <!-- Barra Progresso -->
+                        <circle id="progressRing" cx="130" cy="130" r="112" stroke="url(#fastRingGradient)" stroke-width="14" stroke-linecap="round" fill="transparent"
+                            stroke-dasharray="703.71" stroke-dashoffset="703.71" class="transition-all duration-700 ease-out" />
+                    </svg>
+
+                    <!-- Dati Centrali (Cliccabile per alternare Trascorso / Rimanente) -->
+                    <button onclick="toggleTimerDisplayMode()" title="Tocca per alternare tempo trascorso e rimanente" class="absolute inset-4 rounded-full flex flex-col items-center justify-center text-center px-3 focus:outline-none group">
+                        <span id="statusPill" class="text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 mb-1.5">
+                            In Pausa
+                        </span>
+                        <span id="timerModeLabel" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-cyan-400 transition">
+                            Tempo Trascorso ⇄
+                        </span>
+                        <div id="mainTimerDigits" class="text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums text-white my-0.5">
+                            00:00:00
+                        </div>
+                        <div class="mt-1 flex items-center gap-2 text-xs font-medium">
+                            <span id="percentBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 font-bold">0%</span>
+                            <span class="text-slate-600">•</span>
+                            <span id="subTimerInfo" class="text-slate-400 tabular-nums">Obiettivo 16h</span>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Orari Inizio e Fine Prevista -->
+                <div class="w-full grid grid-cols-2 gap-2.5 mt-3 pt-3.5 border-t border-slate-800/80">
+                    <div class="bg-slate-950/60 rounded-2xl p-3 border border-slate-800/60 flex flex-col">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Inizio</span>
+                            <button id="editStartBtn" onclick="openEditStartModal()" class="hidden text-[11px] font-bold text-cyan-400 hover:text-cyan-300 transition">
+                                Modifica Inizio
+                            </button>
+                        </div>
+                        <span id="startTimeText" class="text-xs sm:text-sm font-bold text-slate-200">--:--</span>
+                    </div>
+                    <div class="bg-slate-950/60 rounded-2xl p-3 border border-slate-800/60 flex flex-col">
+                        <span id="endLabelText" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fine Prevista</span>
+                        <span id="endTimeText" class="text-xs sm:text-sm font-bold text-slate-200">--:--</span>
+                    </div>
+                </div>
+
+                <!-- Descrizione Fase Metabolica Attuale -->
+                <p id="stageDesc" class="mt-3.5 text-xs text-center text-slate-400 leading-relaxed max-w-xs">
+                    Scegli un protocollo e premi "Inizia Digiuno" al termine del tuo ultimo pasto.
+                </p>
+
+                <!-- Pulsante Principale Avvia / Termina -->
+                <div class="w-full mt-4">
+                    <button id="mainActionBtn" onclick="handleMainAction()" class="w-full py-4 px-6 rounded-2xl font-bold text-base text-slate-950 bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 hover:opacity-95 shadow-lg shadow-cyan-500/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        <span>Inizia Digiuno</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Card Idratazione & Elettroliti -->
+            <section class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-4 sm:p-5 border border-slate-800/80 shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center border border-cyan-500/20">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-white">Idratazione & Elettroliti</h2>
+                            <p class="text-xs text-slate-400">
+                                <span id="waterCurrent" class="font-bold text-cyan-400">0</span> / <span id="waterGoalDisplay">2500</span> ml oggi
+                            </p>
+                        </div>
+                    </div>
+                    <button onclick="openWaterGoalModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-[11px] font-semibold text-slate-300 transition">
+                        Obiettivo
+                    </button>
+                </div>
+
+                <!-- Barra Progresso Acqua -->
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-3.5">
+                    <div id="waterProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+
+                <!-- Pulsanti Rapidi Acqua -->
+                <div class="grid grid-cols-3 gap-2 mb-2.5">
+                    <button onclick="updateWater(-250)" class="py-2.5 px-2 rounded-2xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-bold transition flex flex-col items-center justify-center active:scale-95">
+                        <span>-250 ml</span>
+                        <span class="text-[10px] font-normal text-slate-500">Correggi</span>
+                    </button>
+                    <button onclick="updateWater(250)" class="py-2.5 px-2 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/20 text-cyan-400 text-xs font-bold transition flex flex-col items-center justify-center active:scale-95">
+                        <span>+250 ml</span>
+                        <span class="text-[10px] font-normal opacity-80">Bicchiere</span>
+                    </button>
+                    <button onclick="updateWater(500)" class="py-2.5 px-2 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/20 text-cyan-400 text-xs font-bold transition flex flex-col items-center justify-center active:scale-95">
+                        <span>+500 ml</span>
+                        <span class="text-[10px] font-normal opacity-80">Borraccia</span>
+                    </button>
+                </div>
+
+                <!-- Riga Contatore Elettroliti con +/- -->
+                <div class="flex items-center justify-between bg-slate-950/60 border border-slate-800/70 rounded-2xl px-3.5 py-2.5">
+                    <div>
+                        <span class="text-xs font-bold text-amber-400 block">Elettroliti (Sale / Mg / K)</span>
+                        <span class="text-[11px] text-slate-400">Dosi assunte oggi: <strong id="electroCount" class="text-white">0</strong></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="updateElectrolytes(-1)" aria-label="Rimuovi dose elettroliti" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-extrabold text-base flex items-center justify-center active:scale-95 transition">
+                            −
+                        </button>
+                        <button onclick="updateElectrolytes(1)" aria-label="Aggiungi dose elettroliti" class="w-9 h-9 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-400 font-extrabold text-base flex items-center justify-center active:scale-95 transition">
+                            +
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- ==================== SCHEDA 2: FASI & GUIDA ==================== -->
+        <section id="tab-phases" class="hidden flex-1 flex flex-col gap-4">
+            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-lg">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-base font-bold text-white">Timeline Fasi Metaboliche</h2>
+                    <span id="phasesCurrentBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Non attivo</span>
+                </div>
+                <p id="nextPhaseCountdownText" class="text-xs text-cyan-400 font-semibold mb-4">
+                    Avvia un digiuno per monitorare l'avanzamento in tempo reale.
+                </p>
+
+                <!-- Timeline Verticale delle 5 Fasi -->
+                <div id="phasesTimelineContainer" class="space-y-3.5 relative before:absolute before:inset-y-2 before:left-3.5 before:w-0.5 before:bg-slate-800">
+                    <!-- Popolato dinamicamente via JS -->
+                </div>
+            </div>
+
+            <!-- Consigli Pratici durante il Digiuno -->
+            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-lg">
+                <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    Cosa è permesso durante il digiuno
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
+                        <span class="font-bold text-cyan-400 block mb-0.5">Acqua Naturale o Frizzante</span>
+                        <span class="text-slate-400">A volontà, anche con una fettina di limone non spremuto per freschezza.</span>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
+                        <span class="font-bold text-emerald-400 block mb-0.5">Caffè Amaro & Espresso</span>
+                        <span class="text-slate-400">Senza zucchero, latte, panna o dolcificanti calorici. Aiuta la lipolisi.</span>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
+                        <span class="font-bold text-teal-400 block mb-0.5">Tè Verde, Nero & Tisane</span>
+                        <span class="text-slate-400">Infusi puri in foglie o bustina senza zuccheri aggiunti o miele.</span>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
+                        <span class="font-bold text-amber-400 block mb-0.5">Elettroliti Puri</span>
+                        <span class="text-slate-400">Un pizzico di sale marino integrale o integratori di magnesio/potassio senza zuccheri.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== SCHEDA 3: STORICO, BACKUP & INSTALLAZIONE ==================== -->
+        <section id="tab-history" class="hidden flex-1 flex flex-col gap-4">
+            
+            <!-- Statistiche Riepilogative -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="bg-slate-900/75 backdrop-blur-md rounded-2xl p-3.5 border border-slate-800/80 text-center">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Completati</span>
+                    <div class="text-xl font-extrabold text-emerald-400" id="statCompleted">0</div>
+                </div>
+                <div class="bg-slate-900/75 backdrop-blur-md rounded-2xl p-3.5 border border-slate-800/80 text-center">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Serie (Streak)</span>
+                    <div class="text-xl font-extrabold text-cyan-400" id="statStreak">0g</div>
+                </div>
+                <div class="bg-slate-900/75 backdrop-blur-md rounded-2xl p-3.5 border border-slate-800/80 text-center">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Media Durata</span>
+                    <div class="text-xl font-extrabold text-sky-400" id="statAvg">0h</div>
+                </div>
+                <div class="bg-slate-900/75 backdrop-blur-md rounded-2xl p-3.5 border border-slate-800/80 text-center">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Totale Ore</span>
+                    <div class="text-xl font-extrabold text-teal-400" id="statTotalHours">0h</div>
+                </div>
+            </div>
+
+            <!-- Card Dedicata: Installa come App (PWA) -->
+            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-emerald-500/25 shadow-lg">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-bold text-white">Installa come App</h2>
+                            <span id="pwaStatusTag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-cyan-400">PWA Pronta</span>
+                        </div>
+                        <p id="pwaInstallCardDesc" class="text-xs text-slate-400 mt-1 leading-relaxed">
+                            Installa Digiuno Tracker sulla schermata Home del telefono per usarla a schermo intero e completamente offline.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+                    <button id="cardInstallBtn" onclick="triggerPwaInstall()" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold transition flex items-center justify-center gap-2 shadow-md shadow-emerald-500/15 active:scale-[0.99]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.4">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span id="cardInstallBtnLabel">Installa App</span>
+                    </button>
+                    <button onclick="openModal('installGuideModal')" class="py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
+                        Guida Android / iOS
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sezione Backup & Ripristino Dati (JSON) -->
+            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-lg">
+                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    Backup & Ripristino Dati JSON
+                </h2>
+                <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                    Salva una copia di sicurezza dello storico, del timer corrente e dell'idratazione prima di cambiare telefono o reinstallare l'app.
+                </p>
+
+                <!-- Pulsanti Principali Esporta / Importa -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+                    <button onclick="exportBackupJSON()" class="py-3 px-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold transition flex items-center justify-center gap-2 active:scale-[0.99]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Esporta Backup (.json)</span>
+                    </button>
+
+                    <button onclick="triggerFileImport()" class="py-3 px-4 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-400 text-xs font-bold transition flex items-center justify-center gap-2 active:scale-[0.99]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span>Importa da File (.json)</span>
+                    </button>
+                </div>
+
+                <!-- Opzioni Secondarie Copia / Incolla JSON (WebView / APK) -->
+                <div class="grid grid-cols-2 gap-2 mt-2.5">
+                    <button onclick="openExportTextModal()" class="py-2.5 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-[11px] font-semibold transition">
+                        Copia JSON negli Appunti
+                    </button>
+                    <button onclick="openPasteImportModal()" class="py-2.5 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-[11px] font-semibold transition">
+                        Incolla JSON
+                    </button>
+                </div>
+
+                <!-- Input File Nascosto -->
+                <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" onchange="handleFileSelected(event)">
+            </div>
+
+            <!-- Lista Cronologica Digiuni -->
+            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-lg flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-bold text-white">Cronologia Sessioni</h2>
+                    <button id="clearHistoryBtn" onclick="openModal('confirmClearModal')" class="text-xs font-semibold text-rose-400 hover:text-rose-300 transition">
+                        Svuota tutto
+                    </button>
+                </div>
+
+                <div id="historyList" class="flex flex-col gap-2.5 overflow-y-auto max-h-[420px] pr-1">
+                    <!-- Popolato via JS -->
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- ==================== BOTTOM TAB BAR (STILE APP NATIVA) ==================== -->
+    <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-950/92 backdrop-blur-lg border-t border-slate-800/90 safe-bottom-nav">
+        <div class="max-w-lg mx-auto grid grid-cols-3 h-16 px-2">
+            <button id="nav-timer" onclick="switchTab('timer')" class="flex flex-col items-center justify-center gap-1 text-emerald-400 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span class="text-[11px] font-bold">Timer</span>
+            </button>
+
+            <button id="nav-phases" onclick="switchTab('phases')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+                </svg>
+                <span class="text-[11px] font-semibold">Fasi & Guida</span>
+            </button>
+
+            <button id="nav-history" onclick="switchTab('history')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                </svg>
+                <span class="text-[11px] font-semibold">Storico & Backup</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==================== MODALI CUSTOM (NO ALERT / CONFIRM) ==================== -->
+
+    <!-- Modale: Guida Installazione PWA Android / iOS / Hosting -->
+    <div id="installGuideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-extrabold text-white">Come Installare l'App</h3>
+                <button onclick="closeModal('installGuideModal')" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center font-bold">✕</button>
+            </div>
+            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                Puoi installare <strong>Digiuno Tracker</strong> sulla schermata Home del telefono senza passare dagli store:
+            </p>
+
+            <div class="space-y-3 text-xs">
+                <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
+                    <span class="font-bold text-emerald-400 block mb-1">1. Android (Chrome / Samsung Internet)</span>
+                    <p class="text-slate-300 leading-relaxed">
+                        Tocca il menu del browser (<strong>⋮</strong> o <strong>≡</strong> in alto o in basso) e seleziona <strong>"Installa app"</strong> oppure <strong>"Aggiungi a schermata Home"</strong>.
+                    </p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
+                    <span class="font-bold text-cyan-400 block mb-1">2. iPhone / iPad (Safari)</span>
+                    <p class="text-slate-300 leading-relaxed">
+                        Tocca l'icona <strong>Condividi</strong> (il quadrato con la freccia verso l'alto nella barra in basso) e scegli <strong>"Aggiungi alla schermata Home"</strong>.
+                    </p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25">
+                    <span class="font-bold text-amber-400 block mb-1">Nota Importante (HTTPS vs File Locale)</span>
+                    <p class="text-slate-300 leading-relaxed">
+                        I browser mobile richiedono una connessione <strong>HTTPS</strong> per abilitare il pulsante nativo "Installa app" e il Service Worker offline. Se stai aprendo il file HTML direttamente dalla memoria locale del telefono, caricalo gratuitamente su <strong>Netlify Drop</strong> o <strong>Tiiny.host</strong> per ottenere subito un link HTTPS installabile.
+                    </p>
+                </div>
+            </div>
+
+            <button onclick="closeModal('installGuideModal')" class="w-full mt-5 py-3 rounded-2xl bg-emerald-500 text-slate-950 text-sm font-extrabold hover:bg-emerald-400 transition">
+                Ho capito
+            </button>
+        </div>
+    </div>
+
+    <!-- Modale: Modifica Orario Inizio -->
+    <div id="editStartModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-1">Modifica Inizio Digiuno</h3>
+            <p class="text-xs text-slate-400 mb-4">Imposta manualmente data e ora del tuo ultimo pasto.</p>
+            <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">Data e Ora di Inizio</label>
+            <input type="datetime-local" id="startDateTimeInput" class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-5">
+            <div class="flex gap-2.5">
+                <button onclick="closeModal('editStartModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-sm font-bold hover:bg-slate-700 transition">Annulla</button>
+                <button onclick="saveEditedStartTime()" class="flex-1 py-3 rounded-2xl bg-emerald-500 text-slate-950 text-sm font-bold hover:bg-emerald-400 transition">Salva</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale: Obiettivo Idratazione -->
+    <div id="waterGoalModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-1">Obiettivo Idratazione</h3>
+            <p class="text-xs text-slate-400 mb-4">Imposta quanti millilitri di acqua vuoi bere ogni giorno.</p>
+            <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">Obiettivo Giornaliero (ml)</label>
+            <input type="number" id="waterGoalInput" min="500" max="10000" step="250" value="2500" class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-white text-lg font-bold focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-5">
+            <div class="flex gap-2.5">
+                <button onclick="closeModal('waterGoalModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-sm font-bold">Annulla</button>
+                <button onclick="saveWaterGoal()" class="flex-1 py-3 rounded-2xl bg-cyan-500 text-slate-950 text-sm font-bold hover:bg-cyan-400 transition">Salva</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale: Conferma Fine Digiuno -->
+    <div id="endFastModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-4 border border-emerald-500/20">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+            </div>
+            <h3 id="endModalTitle" class="text-lg font-bold text-white mb-1">Terminare il digiuno?</h3>
+            <p id="endModalDesc" class="text-xs text-slate-400 mb-5 leading-relaxed">Vuoi salvare questa sessione nel tuo storico?</p>
+            <div class="flex flex-col gap-2">
+                <button onclick="confirmEndFast(true)" class="w-full py-3 rounded-2xl bg-emerald-500 text-slate-950 text-sm font-bold hover:bg-emerald-400 transition">Termina e Salva Sessione</button>
+                <button onclick="confirmEndFast(false)" class="w-full py-2.5 rounded-2xl bg-rose-500/15 text-rose-400 text-xs font-bold hover:bg-rose-500/25 transition">Scarta senza Salvare</button>
+                <button onclick="closeModal('endFastModal')" class="w-full py-2 rounded-2xl text-slate-400 text-xs font-semibold hover:text-white">Continua a digiunare</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale: Conferma Importazione JSON -->
+    <div id="importConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="w-12 h-12 rounded-2xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center mb-3 border border-cyan-500/20">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-1">Ripristino Backup Valido</h3>
+            <p id="importSummaryText" class="text-xs text-slate-400 mb-5 leading-relaxed">
+                Trovate X sessioni nel file di backup. Come desideri procedere?
+            </p>
+            <div class="flex flex-col gap-2.5">
+                <button onclick="executeImport('merge')" class="w-full py-3 px-4 rounded-2xl bg-cyan-500 text-slate-950 text-xs font-extrabold hover:bg-cyan-400 transition">
+                    Unisci allo storico esistente
+                </button>
+                <button onclick="executeImport('overwrite')" class="w-full py-3 px-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold hover:bg-amber-500/25 transition">
+                    Sovrascrivi tutto (Ripristino completo)
+                </button>
+                <button onclick="closeModal('importConfirmModal')" class="w-full py-2 text-slate-400 text-xs font-semibold hover:text-white">
+                    Annulla
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale: Copia Testo JSON -->
+    <div id="exportTextModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-1">Codice JSON di Backup</h3>
+            <p class="text-xs text-slate-400 mb-3">Copia questo testo e salvalo nelle tue note o su cloud per ripristinarlo in qualsiasi momento.</p>
+            <textarea id="exportJsonTextarea" readonly rows="7" class="w-full p-3 rounded-2xl bg-slate-950 border border-slate-800 text-emerald-400 font-mono text-[11px] focus:outline-none mb-4"></textarea>
+            <div class="flex gap-2.5">
+                <button onclick="closeModal('exportTextModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-xs font-bold">Chiudi</button>
+                <button onclick="copyJsonToClipboard()" class="flex-1 py-3 rounded-2xl bg-emerald-500 text-slate-950 text-xs font-bold hover:bg-emerald-400 transition">Copia negli Appunti</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale: Incolla Testo JSON -->
+    <div id="pasteImportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-1">Incolla Backup JSON</h3>
+            <p class="text-xs text-slate-400 mb-3">Incolla qui il contenuto JSON esportato in precedenza.</p>
+            <textarea id="pasteJsonTextarea" rows="7" placeholder='{"app":"Digiuno Tracker", ...}' class="w-full p-3 rounded-2xl bg-slate-950 border border-slate-800 text-slate-200 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-4"></textarea>
+            <div class="flex gap-2.5">
+                <button onclick="closeModal('pasteImportModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-xs font-bold">Annulla</button>
+                <button onclick="processPastedJson()" class="flex-1 py-3 rounded-2xl bg-cyan-500 text-slate-950 text-xs font-bold hover:bg-cyan-400 transition">Verifica Dati</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale: Conferma Cancellazione Totale Storico -->
+    <div id="confirmClearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <h3 class="text-lg font-bold text-white mb-2">Svuotare tutto lo storico?</h3>
+            <p class="text-xs text-slate-400 mb-5">Tutte le sessioni salvate verranno eliminate. Ti consigliamo di esportare prima un backup JSON.</p>
+            <div class="flex gap-2.5">
+                <button onclick="closeModal('confirmClearModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-sm font-bold">Annulla</button>
+                <button onclick="clearAllHistory()" class="flex-1 py-3 rounded-2xl bg-rose-500 text-white text-sm font-bold hover:bg-rose-600 transition">Elimina Tutto</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-3">
+        <div id="toastMessage" class="px-4 py-2.5 rounded-2xl bg-slate-800 border border-slate-700 text-white text-xs font-bold shadow-2xl flex items-center gap-2">
+            Notifica
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 1. MODULO PWA: GENERAZIONE ICONE PNG VIA CANVAS, MANIFEST BLOB & SW
+         * =========================================================================
+         */
+        let deferredPrompt = null;
+        let isStandaloneMode = false;
+
+        function generateAppIconDataUrl(size) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            // Sfondo scuro #0f172a (Slate 900)
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, size, size);
+
+            const cx = size / 2;
+            const cy = size / 2;
+
+            // Alone radiale smeraldo/ciano
+            const bgGlow = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.45);
+            bgGlow.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
+            bgGlow.addColorStop(0.6, 'rgba(6, 182, 212, 0.10)');
+            bgGlow.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            ctx.fillStyle = bgGlow;
+            ctx.fillRect(0, 0, size, size);
+
+            // Cerchio luminoso esterno
+            const ringGrad = ctx.createLinearGradient(0, 0, size, size);
+            ringGrad.addColorStop(0, '#10b981');
+            ringGrad.addColorStop(1, '#06b6d4');
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, size * 0.36, 0, Math.PI * 2);
+            ctx.strokeStyle = ringGrad;
+            ctx.lineWidth = Math.max(4, size * 0.045);
+            ctx.stroke();
+
+            // Clessidra stilizzata centrale smeraldo/bianca
+            const hw = size * 0.14;
+            const hh = size * 0.18;
+            ctx.strokeStyle = '#ecfdf5';
+            ctx.lineWidth = Math.max(3, size * 0.032);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Basi superiore e inferiore clessidra
+            ctx.beginPath();
+            ctx.moveTo(cx - hw, cy - hh);
+            ctx.lineTo(cx + hw, cy - hh);
+            ctx.moveTo(cx - hw, cy + hh);
+            ctx.lineTo(cx + hw, cy + hh);
+            ctx.stroke();
+
+            // Curve clessidra
+            ctx.beginPath();
+            ctx.moveTo(cx - hw * 0.85, cy - hh);
+            ctx.bezierCurveTo(cx - hw * 0.85, cy - hh * 0.2, cx, cy - hh * 0.1, cx, cy);
+            ctx.bezierCurveTo(cx, cy + hh * 0.1, cx - hw * 0.85, cy + hh * 0.2, cx - hw * 0.85, cy + hh);
+
+            ctx.moveTo(cx + hw * 0.85, cy - hh);
+            ctx.bezierCurveTo(cx + hw * 0.85, cy - hh * 0.2, cx, cy - hh * 0.1, cx, cy);
+            ctx.bezierCurveTo(cx, cy + hh * 0.1, cx + hw * 0.85, cy + hh * 0.2, cx + hw * 0.85, cy + hh);
+            ctx.stroke();
+
+            // Sabbia smeraldo inferiore
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + hh * 0.25);
+            ctx.lineTo(cx + hw * 0.65, cy + hh * 0.88);
+            ctx.lineTo(cx - hw * 0.65, cy + hh * 0.88);
+            ctx.closePath();
+            ctx.fill();
+
+            return canvas.toDataURL('image/png');
+        }
+
+        function setupDynamicPwaAssets() {
+            try {
+                const icon192 = generateAppIconDataUrl(192);
+                const icon512 = generateAppIconDataUrl(512);
+
+                // Imposta favicon e apple-touch-icon
+                const faviconEl = document.getElementById('pwa-favicon');
+                const appleIconEl = document.getElementById('pwa-apple-icon');
+                if (faviconEl) faviconEl.href = icon192;
+                if (appleIconEl) appleIconEl.href = icon192;
+
+                // Costruisce Manifest JSON dinamico via Blob URL
+                const startUrl = window.location.href.split('#')[0];
+                const manifestObj = {
+                    name: "Digiuno Tracker",
+                    short_name: "Digiuno",
+                    description: "Monitoraggio digiuno intermittente, fasi metaboliche, idratazione e backup JSON offline.",
+                    start_url: startUrl,
+                    display: "standalone",
+                    orientation: "portrait",
+                    background_color: "#0f172a",
+                    theme_color: "#0f172a",
+                    icons: [
+                        {
+                            src: icon192,
+                            sizes: "192x192",
+                            type: "image/png",
+                            purpose: "any maskable"
+                        },
+                        {
+                            src: icon512,
+                            sizes: "512x512",
+                            type: "image/png",
+                            purpose: "any maskable"
+                        }
+                    ]
+                };
+
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const manifestLink = document.getElementById('pwa-manifest');
+                if (manifestLink) manifestLink.href = manifestUrl;
+            } catch (err) {
+                console.warn("Generazione asset PWA non completata:", err);
+            }
+        }
+
+        function registerInlineServiceWorker() {
+            if (!('serviceWorker' in navigator)) return;
+            // I Service Worker richiedono contesto sicuro (https o localhost)
+            if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                return;
+            }
+
+            try {
+                const swCode = `
+                    const CACHE_NAME = 'digiuno-tracker-pwa-v1';
+                    self.addEventListener('install', (event) => {
+                        self.skipWaiting();
+                        event.waitUntil(
+                            caches.open(CACHE_NAME).then((cache) => {
+                                return cache.addAll([self.location.origin + '/']).catch(() => {});
+                            })
+                        );
+                    });
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(self.clients.claim());
+                    });
+                    self.addEventListener('fetch', (event) => {
+                        if (event.request.method !== 'GET') return;
+                        event.respondWith(
+                            caches.match(event.request).then((cached) => {
+                                return cached || fetch(event.request).then((response) => {
+                                    const copy = response.clone();
+                                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                                    return response;
+                                }).catch(() => cached);
+                            })
+                        );
+                    });
+                `;
+                const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swUrl).catch(() => {
+                    // Fallback silenzioso se il browser limita i SW da Blob URL
+                });
+            } catch (err) {
+                console.warn("Registrazione SW ignorata:", err);
+            }
+        }
+
+        function updatePwaInstallUI() {
+            isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+            const topBanner = document.getElementById('topInstallBanner');
+            const standaloneBadge = document.getElementById('standaloneBadge');
+            const headerActionLabel = document.getElementById('headerActionLabel');
+            const pwaStatusTag = document.getElementById('pwaStatusTag');
+            const cardInstallBtn = document.getElementById('cardInstallBtn');
+            const cardInstallBtnLabel = document.getElementById('cardInstallBtnLabel');
+            const pwaInstallCardDesc = document.getElementById('pwaInstallCardDesc');
+
+            if (isStandaloneMode) {
+                // App già avviata come installata
+                topBanner.classList.add('hidden');
+                standaloneBadge.classList.remove('hidden');
+                headerActionLabel.textContent = "Backup";
+                pwaStatusTag.textContent = "App Installata • Offline Ready";
+                pwaStatusTag.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+                cardInstallBtnLabel.textContent = "App Già Installata";
+                cardInstallBtn.className = "flex-1 py-3 px-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-center gap-2";
+                pwaInstallCardDesc.textContent = "Stai utilizzando Digiuno Tracker in modalità app autonoma con salvataggio locale permanente.";
+            } else if (deferredPrompt) {
+                // Prompt nativo pronto
+                topBanner.classList.remove('hidden');
+                standaloneBadge.classList.add('hidden');
+                headerActionLabel.textContent = "Installa";
+                pwaStatusTag.textContent = "Pronta per l'installazione";
+                cardInstallBtnLabel.textContent = "Installa App Ora";
+            } else {
+                // Browser standard / iOS / File locale
+                topBanner.classList.add('hidden');
+                standaloneBadge.classList.add('hidden');
+                headerActionLabel.textContent = "Installa";
+                pwaStatusTag.textContent = "Installabile su Home";
+                cardInstallBtnLabel.textContent = "Installa App";
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            updatePwaInstallUI();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredPrompt = null;
+            updatePwaInstallUI();
+            showToast("Digiuno Tracker installata con successo!");
+        });
+
+        async function triggerPwaInstall() {
+            if (isStandaloneMode) {
+                showToast("L'app è già installata sul dispositivo!");
+                return;
+            }
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const choiceResult = await deferredPrompt.userChoice;
+                if (choiceResult.outcome === 'accepted') {
+                    showToast("Installazione avviata...");
+                }
+                deferredPrompt = null;
+                updatePwaInstallUI();
+            } else {
+                openModal('installGuideModal');
+            }
+        }
+
+        function handleHeaderQuickAction() {
+            if (isStandaloneMode) {
+                switchTab('history');
+            } else {
+                triggerPwaInstall();
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 2. FASI METABOLICHE DEL DIGIUNO
+         * =========================================================================
+         */
+        const METABOLIC_STAGES = [
+            {
+                minHours: 0,
+                maxHours: 4,
+                title: "Digestione & Insulina",
+                badge: "0 – 4h",
+                dotColor: "bg-sky-400",
+                desc: "Il corpo digerisce e assorbe i nutrienti dell'ultimo pasto. I livelli di glucosio nel sangue e insulina salgono per immagazzinare energia."
+            },
+            {
+                minHours: 4,
+                maxHours: 12,
+                title: "Glicemia in calo",
+                badge: "4 – 12h",
+                dotColor: "bg-teal-400",
+                desc: "L'insulina scende gradualmente. L'organismo inizia ad attingere alle riserve di glicogeno nel fegato per mantenere stabile la glicemia."
+            },
+            {
+                minHours: 12,
+                maxHours: 16,
+                title: "Inizio Chetosi & Lipolisi",
+                badge: "12 – 16h",
+                dotColor: "bg-emerald-400",
+                desc: "Le scorte di glicogeno si esauriscono: il metabolismo attiva la lipolisi, scomponendo i grassi in corpi chetonici come carburante."
+            },
+            {
+                minHours: 16,
+                maxHours: 24,
+                title: "Autofagia & Brucia Grassi",
+                badge: "16 – 24h",
+                dotColor: "bg-cyan-400",
+                desc: "Si attiva l'autofagia: le cellule riciclano proteine danneggiate e scarti. Aumenta l'ormone della crescita (HGH) proteggendo i muscoli."
+            },
+            {
+                minHours: 24,
+                maxHours: 9999,
+                title: "Autofagia Profonda",
+                badge: "24h+",
+                dotColor: "bg-indigo-400",
+                desc: "Massima efficienza nel rinnovamento cellulare, riduzione dei marcatori infiammatori e chetosi profonda sostenuta."
+            }
+        ];
+
+        /**
+         * =========================================================================
+         * 3. STATO APPLICAZIONE & PERSISTENZA LOCALSTORAGE
+         * =========================================================================
+         */
+        const STORAGE_KEY = 'digiuno_tracker_pwa_v1';
+        const RING_CIRCUMFERENCE = 2 * Math.PI * 112; // ~703.71
+
+        let appState = {
+            isFasting: false,
+            startTime: null,
+            targetHours: 16,
+            protocolMode: 'fixed', // 'fixed' | 'open'
+            protocolLabel: '16:8 Classico',
+            timerDisplayMode: 'elapsed', // 'elapsed' | 'remaining'
+            hydration: {
+                date: getTodayDateString(),
+                ml: 0,
+                goal: 2500,
+                electrolytes: 0
+            },
+            history: []
+        };
+
+        let timerInterval = null;
+        let pendingImportData = null;
+
+        function getTodayDateString() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function loadState() {
+            try {
+                // Migrazione eventuale da versione precedente se presente
+                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('digiuno_tracker_data_v2');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState = {
+                        ...appState,
+                        ...parsed,
+                        hydration: {
+                            ...appState.hydration,
+                            ...(parsed.hydration || {})
+                        },
+                        history: Array.isArray(parsed.history) ? parsed.history : []
+                    };
+                }
+                if (appState.hydration.date !== getTodayDateString()) {
+                    appState.hydration.date = getTodayDateString();
+                    appState.hydration.ml = 0;
+                    appState.hydration.electrolytes = 0;
+                    saveState();
+                }
+            } catch (err) {
+                console.error("Errore lettura localStorage:", err);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (err) {
+                console.error("Errore salvataggio localStorage:", err);
+            }
+        }
+
+        let toastTimeout = null;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            msgEl.textContent = message;
+            toast.classList.remove('opacity-0', '-translate-y-3');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-3');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2800);
+        }
+
+        // ==================== NAVIGAZIONE BOTTOM TAB BAR ====================
+        function switchTab(tabName) {
+            const tabs = ['timer', 'phases', 'history'];
+            tabs.forEach(t => {
+                const section = document.getElementById(`tab-${t}`);
+                const navBtn = document.getElementById(`nav-${t}`);
+                if (t === tabName) {
+                    section.classList.remove('hidden');
+                    navBtn.classList.remove('text-slate-400');
+                    navBtn.classList.add('text-emerald-400');
+                } else {
+                    section.classList.add('hidden');
+                    navBtn.classList.add('text-slate-400');
+                    navBtn.classList.remove('text-emerald-400');
+                }
+            });
+
+            if (tabName === 'phases') renderPhasesTimeline();
+            if (tabName === 'history') renderHistoryAndStats();
+        }
+
+        // ==================== PROTOCOLLI ====================
+        function initProtocolButtons() {
+            document.querySelectorAll('.proto-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const hours = parseInt(btn.getAttribute('data-hours'), 10);
+                    const mode = btn.getAttribute('data-mode') || 'fixed';
+                    const label = btn.getAttribute('data-label');
+                    setProtocol(hours, mode, label);
+                });
+            });
+            updateProtocolUI();
+        }
+
+        function setProtocol(hours, mode, label) {
+            appState.targetHours = hours;
+            appState.protocolMode = mode;
+            appState.protocolLabel = label;
+            saveState();
+            updateProtocolUI();
+            updateTimerUI();
+            showToast(`Protocollo: ${label}`);
+        }
+
+        function updateProtocolUI() {
+            document.getElementById('protocolBadge').textContent = appState.protocolLabel;
+            document.querySelectorAll('.proto-btn').forEach(btn => {
+                const h = parseInt(btn.getAttribute('data-hours'), 10);
+                const m = btn.getAttribute('data-mode') || 'fixed';
+                const isSelected = (h === appState.targetHours && m === appState.protocolMode);
+
+                if (isSelected) {
+                    btn.className = "proto-btn py-2.5 rounded-xl text-xs font-bold transition bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 shadow-md shadow-emerald-500/20";
+                } else {
+                    btn.className = "proto-btn py-2.5 rounded-xl text-xs font-bold transition bg-slate-800/80 text-slate-300 hover:bg-slate-800";
+                }
+            });
+        }
+
+        // ==================== TIMER & FASI METABOLICHE ====================
+        function toggleTimerDisplayMode() {
+            appState.timerDisplayMode = appState.timerDisplayMode === 'elapsed' ? 'remaining' : 'elapsed';
+            saveState();
+            updateTimerUI();
+        }
+
+        function formatHMS(ms) {
+            const totalSec = Math.max(0, Math.floor(ms / 1000));
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function formatHM(ms) {
+            const totalMin = Math.max(0, Math.floor(ms / 60000));
+            const h = Math.floor(totalMin / 60);
+            const m = totalMin % 60;
+            return `${h}h ${String(m).padStart(2, '0')}m`;
+        }
+
+        function formatFriendlyDateTime(ts) {
+            if (!ts) return '--:--';
+            const d = new Date(ts);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            const targetDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+            const diffDays = Math.round((targetDay - today) / 86400000);
+
+            const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+            if (diffDays === 0) return `Oggi, ${time}`;
+            if (diffDays === -1) return `Ieri, ${time}`;
+            if (diffDays === 1) return `Domani, ${time}`;
+            return `${d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short' })}, ${time}`;
+        }
+
+        function updateTimerUI() {
+            const ring = document.getElementById('progressRing');
+            const statusPill = document.getElementById('statusPill');
+            const modeLabel = document.getElementById('timerModeLabel');
+            const digits = document.getElementById('mainTimerDigits');
+            const percentBadge = document.getElementById('percentBadge');
+            const subInfo = document.getElementById('subTimerInfo');
+            const startText = document.getElementById('startTimeText');
+            const endLabelText = document.getElementById('endLabelText');
+            const endText = document.getElementById('endTimeText');
+            const editStartBtn = document.getElementById('editStartBtn');
+            const mainBtn = document.getElementById('mainActionBtn');
+            const stageTitle = document.getElementById('stageTitle');
+            const stageDot = document.getElementById('stageDot');
+            const stageDesc = document.getElementById('stageDesc');
+
+            const targetMs = appState.targetHours * 3600 * 1000;
+            const isOpenMode = appState.protocolMode === 'open';
+
+            endLabelText.textContent = isOpenMode ? "Traguardo 24h" : "Fine Prevista";
+
+            if (!appState.isFasting || !appState.startTime) {
+                ring.style.strokeDashoffset = RING_CIRCUMFERENCE;
+                statusPill.textContent = "In Pausa";
+                statusPill.className = "text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 mb-1.5";
+                modeLabel.textContent = "Pronto all'avvio";
+                digits.textContent = "00:00:00";
+                percentBadge.textContent = "0%";
+                subInfo.textContent = isOpenMode ? "Obiettivo 24h (Aperto)" : `Obiettivo ${appState.targetHours}h`;
+                startText.textContent = "--:--";
+                endText.textContent = "--:--";
+                editStartBtn.classList.add('hidden');
+
+                stageTitle.textContent = "Pronto per iniziare";
+                stageDot.className = "w-2.5 h-2.5 rounded-full bg-slate-500";
+                stageDesc.textContent = 'Scegli un protocollo e premi "Inizia Digiuno" al termine del tuo ultimo pasto.';
+
+                mainBtn.className = "w-full py-4 px-6 rounded-2xl font-bold text-base text-slate-950 bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 hover:opacity-95 shadow-lg shadow-cyan-500/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2";
+                mainBtn.innerHTML = `
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    <span>Inizia Digiuno</span>
+                `;
+                return;
+            }
+
+            // Digiuno Attivo
+            const now = Date.now();
+            const elapsedMs = Math.max(0, now - appState.startTime);
+            const endTs = appState.startTime + targetMs;
+            const remainingMs = endTs - now;
+
+            const rawPct = (elapsedMs / targetMs) * 100;
+            const clampedPct = Math.min(100, rawPct);
+            ring.style.strokeDashoffset = RING_CIRCUMFERENCE - (clampedPct / 100) * RING_CIRCUMFERENCE;
+
+            statusPill.textContent = isOpenMode ? "Digiuno Libero Attivo" : "Digiuno Attivo";
+            statusPill.className = "text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 mb-1.5";
+            percentBadge.textContent = `${Math.floor(rawPct)}%`;
+
+            if (appState.timerDisplayMode === 'elapsed') {
+                modeLabel.textContent = "Tempo Trascorso ⇄";
+                digits.textContent = formatHMS(elapsedMs);
+                if (isOpenMode) {
+                    subInfo.textContent = remainingMs > 0 ? `Verso 24h (-${formatHM(remainingMs)})` : `Oltre 24h (+${formatHM(Math.abs(remainingMs))})`;
+                } else {
+                    subInfo.textContent = remainingMs > 0 ? `Mancano ${formatHM(remainingMs)}` : `Extra +${formatHM(Math.abs(remainingMs))}`;
+                }
+            } else {
+                if (isOpenMode) {
+                    modeLabel.textContent = remainingMs > 0 ? "Al Traguardo 24h ⇄" : "Ore Totali Digiuno ⇄";
+                    digits.textContent = remainingMs > 0 ? formatHMS(remainingMs) : formatHMS(elapsedMs);
+                    subInfo.textContent = `Trascorsi ${formatHM(elapsedMs)}`;
+                } else {
+                    modeLabel.textContent = remainingMs > 0 ? "Tempo Rimanente ⇄" : "Obiettivo Superato ⇄";
+                    digits.textContent = formatHMS(Math.abs(remainingMs));
+                    subInfo.textContent = `Trascorsi ${formatHM(elapsedMs)}`;
+                }
+            }
+
+            startText.textContent = formatFriendlyDateTime(appState.startTime);
+            endText.textContent = formatFriendlyDateTime(endTs);
+            editStartBtn.classList.remove('hidden');
+
+            // Fase Metabolica Corrente
+            const elapsedHours = elapsedMs / 3600000;
+            const stage = METABOLIC_STAGES.find(s => elapsedHours >= s.minHours && elapsedHours < s.maxHours) || METABOLIC_STAGES[METABOLIC_STAGES.length - 1];
+            stageTitle.textContent = stage.title;
+            stageDot.className = `w-2.5 h-2.5 rounded-full ${stage.dotColor} animate-pulse`;
+            stageDesc.textContent = stage.desc;
+
+            // Pulsante Termina
+            mainBtn.className = "w-full py-4 px-6 rounded-2xl font-bold text-base text-white bg-gradient-to-r from-rose-500 to-orange-500 hover:opacity-95 shadow-lg shadow-rose-500/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2";
+            mainBtn.innerHTML = `
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                    <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                </svg>
+                <span>Termina Digiuno</span>
+            `;
+        }
+
+        function handleMainAction() {
+            if (!appState.isFasting) {
+                appState.isFasting = true;
+                appState.startTime = Date.now();
+                saveState();
+                startTimerLoop();
+                updateTimerUI();
+                showToast("Digiuno avviato! Buon percorso.");
+            } else {
+                const elapsedMs = Date.now() - appState.startTime;
+                const targetMs = appState.targetHours * 3600 * 1000;
+                const completed = elapsedMs >= targetMs;
+                document.getElementById('endModalTitle').textContent = completed ? "Obiettivo Raggiunto!" : "Terminare il digiuno?";
+                document.getElementById('endModalDesc').textContent = `Hai digiunato per ${formatHM(elapsedMs)} su ${appState.targetHours}h previste. Vuoi salvare questa sessione nello storico?`;
+                openModal('endFastModal');
+            }
+        }
+
+        function confirmEndFast(saveToHistory) {
+            if (saveToHistory && appState.startTime) {
+                const endTime = Date.now();
+                const durationMs = Math.max(0, endTime - appState.startTime);
+                const targetMs = appState.targetHours * 3600 * 1000;
+
+                appState.history.unshift({
+                    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                    startTime: appState.startTime,
+                    endTime: endTime,
+                    durationMs: durationMs,
+                    targetHours: appState.targetHours,
+                    protocolLabel: appState.protocolLabel,
+                    completed: durationMs >= targetMs
+                });
+                showToast("Digiuno salvato nello storico!");
+            } else {
+                showToast("Sessione scartata");
+            }
+
+            appState.isFasting = false;
+            appState.startTime = null;
+            saveState();
+            stopTimerLoop();
+            updateTimerUI();
+            closeModal('endFastModal');
+        }
+
+        function openEditStartModal() {
+            if (!appState.startTime) return;
+            const d = new Date(appState.startTime);
+            const pad = n => String(n).padStart(2, '0');
+            document.getElementById('startDateTimeInput').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            openModal('editStartModal');
+        }
+
+        function saveEditedStartTime() {
+            const val = document.getElementById('startDateTimeInput').value;
+            if (!val) return;
+            const newStart = new Date(val).getTime();
+            if (isNaN(newStart) || newStart > Date.now()) {
+                showToast("L'orario di inizio non può essere nel futuro");
+                return;
+            }
+            appState.startTime = newStart;
+            saveState();
+            updateTimerUI();
+            if (!document.getElementById('tab-phases').classList.contains('hidden')) {
+                renderPhasesTimeline();
+            }
+            closeModal('editStartModal');
+            showToast("Orario di inizio aggiornato");
+        }
+
+        function startTimerLoop() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                updateTimerUI();
+                if (!document.getElementById('tab-phases').classList.contains('hidden')) {
+                    renderPhasesTimeline();
+                }
+            }, 1000);
+        }
+
+        function stopTimerLoop() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        // ==================== TIMELINE FASI METABOLICHE ====================
+        function renderPhasesTimeline() {
+            const container = document.getElementById('phasesTimelineContainer');
+            const badge = document.getElementById('phasesCurrentBadge');
+            const countdownEl = document.getElementById('nextPhaseCountdownText');
+
+            const elapsedMs = (appState.isFasting && appState.startTime) ? Math.max(0, Date.now() - appState.startTime) : -1;
+            const elapsedHours = elapsedMs >= 0 ? elapsedMs / 3600000 : -1;
+
+            if (elapsedHours < 0) {
+                badge.textContent = 'Timer non attivo';
+                countdownEl.textContent = "Avvia un digiuno per monitorare l'avanzamento e il tempo alla prossima fase.";
+            } else {
+                badge.textContent = `Trascorsi: ${formatHM(elapsedMs)}`;
+                const nextStage = METABOLIC_STAGES.find(s => s.minHours > elapsedHours);
+                if (nextStage) {
+                    const msToNext = (nextStage.minHours * 3600000) - elapsedMs;
+                    countdownEl.textContent = `Prossima fase "${nextStage.title}" tra ${formatHM(msToNext)}`;
+                } else {
+                    countdownEl.textContent = "Hai raggiunto lo stadio massimo di Autofagia Profonda!";
+                }
+            }
+
+            container.innerHTML = METABOLIC_STAGES.map(stage => {
+                const isActive = elapsedHours >= stage.minHours && elapsedHours < stage.maxHours;
+                const isPassed = elapsedHours >= stage.maxHours;
+
+                let cardBorder = 'border-slate-800/80 bg-slate-950/50';
+                let statusTag = '';
+                if (isActive) {
+                    cardBorder = 'border-cyan-500/50 bg-cyan-500/10 shadow-md shadow-cyan-500/10';
+                    statusTag = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500 text-slate-950">ATTIVA</span>';
+                } else if (isPassed) {
+                    cardBorder = 'border-emerald-500/30 bg-emerald-500/5';
+                    statusTag = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">COMPLETATA</span>';
+                }
+
+                return `
+                    <div class="relative pl-9">
+                        <span class="absolute left-2 top-3.5 w-3.5 h-3.5 rounded-full ${isActive ? stage.dotColor + ' ring-4 ring-cyan-500/20' : (isPassed ? 'bg-emerald-500' : 'bg-slate-700')} border-2 border-slate-950"></span>
+                        <div class="p-3.5 rounded-2xl border ${cardBorder} transition">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                <span class="text-xs font-bold text-white">${stage.title}</span>
+                                <div class="flex items-center gap-1.5">
+                                    ${statusTag}
+                                    <span class="text-[11px] font-bold text-slate-400">${stage.badge}</span>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-400 leading-relaxed">${stage.desc}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== IDRATAZIONE & ELETTROLITI ====================
+        function updateHydrationUI() {
+            if (appState.hydration.date !== getTodayDateString()) {
+                appState.hydration.date = getTodayDateString();
+                appState.hydration.ml = 0;
+                appState.hydration.electrolytes = 0;
+                saveState();
+            }
+            document.getElementById('waterCurrent').textContent = appState.hydration.ml;
+            document.getElementById('waterGoalDisplay').textContent = appState.hydration.goal;
+            document.getElementById('electroCount').textContent = appState.hydration.electrolytes;
+
+            const pct = Math.min(100, (appState.hydration.ml / appState.hydration.goal) * 100);
+            document.getElementById('waterProgressBar').style.width = `${pct}%`;
+        }
+
+        function updateWater(delta) {
+            appState.hydration.ml = Math.max(0, appState.hydration.ml + delta);
+            saveState();
+            updateHydrationUI();
+            showToast(delta > 0 ? `+${delta} ml registrati` : `${delta} ml rimossi`);
+        }
+
+        function updateElectrolytes(delta) {
+            const prev = appState.hydration.electrolytes;
+            appState.hydration.electrolytes = Math.max(0, prev + delta);
+            saveState();
+            updateHydrationUI();
+            if (appState.hydration.electrolytes !== prev) {
+                showToast(delta > 0 ? "Dose elettroliti aggiunta" : "Dose elettroliti rimossa");
+            }
+        }
+
+        function openWaterGoalModal() {
+            document.getElementById('waterGoalInput').value = appState.hydration.goal;
+            openModal('waterGoalModal');
+        }
+
+        function saveWaterGoal() {
+            const val = parseInt(document.getElementById('waterGoalInput').value, 10);
+            if (isNaN(val) || val < 500 || val > 10000) {
+                showToast("Inserisci un obiettivo tra 500 e 10000 ml");
+                return;
+            }
+            appState.hydration.goal = val;
+            saveState();
+            updateHydrationUI();
+            closeModal('waterGoalModal');
+            showToast("Obiettivo idratazione aggiornato");
+        }
+
+        // ==================== STORICO & STATISTICHE ====================
+        function renderHistoryAndStats() {
+            const listEl = document.getElementById('historyList');
+            const completedEl = document.getElementById('statCompleted');
+            const streakEl = document.getElementById('statStreak');
+            const avgEl = document.getElementById('statAvg');
+            const totalHoursEl = document.getElementById('statTotalHours');
+            const clearBtn = document.getElementById('clearHistoryBtn');
+
+            const history = appState.history || [];
+
+            if (history.length === 0) {
+                completedEl.textContent = "0";
+                streakEl.textContent = "0g";
+                avgEl.textContent = "0h";
+                totalHoursEl.textContent = "0h";
+                clearBtn.classList.add('hidden');
+                listEl.innerHTML = `
+                    <div class="text-center py-10 px-4">
+                        <p class="text-sm font-bold text-slate-400 mb-1">Nessuna sessione salvata</p>
+                        <p class="text-xs text-slate-500">Completa il tuo primo digiuno o importa un backup JSON per ripristinare i tuoi dati.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+
+            const completedCount = history.filter(item => item.completed).length;
+            const totalDurationMs = history.reduce((sum, item) => sum + (item.durationMs || 0), 0);
+            const totalHours = totalDurationMs / 3600000;
+            const avgHours = totalHours / history.length;
+
+            completedEl.textContent = completedCount;
+            avgEl.textContent = `${avgHours.toFixed(1)}h`;
+            totalHoursEl.textContent = `${Math.round(totalHours)}h`;
+
+            // Calcolo Streak giorni consecutivi
+            const uniqueDays = [...new Set(history.map(item => {
+                const d = new Date(item.endTime);
+                return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+            }))].sort((a, b) => b - a);
+
+            let streak = 0;
+            const todayMidnight = new Date();
+            todayMidnight.setHours(0, 0, 0, 0);
+            const oneDay = 86400000;
+
+            if (uniqueDays.length > 0) {
+                const diff = Math.round((todayMidnight.getTime() - uniqueDays[0]) / oneDay);
+                if (diff <= 1) {
+                    streak = 1;
+                    for (let i = 1; i < uniqueDays.length; i++) {
+                        if (Math.round((uniqueDays[i - 1] - uniqueDays[i]) / oneDay) === 1) {
+                            streak++;
+                        } else {
+                            break;
+                        }
+                    }
+                }
+            }
+            streakEl.textContent = `${streak}g`;
+
+            listEl.innerHTML = history.map(item => {
+                const endDate = new Date(item.endTime);
+                const dateLabel = endDate.toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+                const badgeClass = item.completed
+                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
+                    : 'bg-amber-500/15 text-amber-400 border border-amber-500/20';
+                const badgeText = item.completed ? 'Obiettivo Raggiunto' : 'Terminato Prima';
+
+                return `
+                    <div class="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-xs font-bold capitalize text-slate-200 truncate">${dateLabel}</span>
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 shrink-0">${item.protocolLabel || (item.targetHours + 'h')}</span>
+                            </div>
+                            <div class="text-xs text-slate-400">
+                                Durata effettiva: <strong class="text-white">${formatHM(item.durationMs)}</strong>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full ${badgeClass}">
+                                ${badgeText}
+                            </span>
+                            <button onclick="deleteSingleSession('${item.id}')" title="Elimina sessione" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function deleteSingleSession(id) {
+            appState.history = appState.history.filter(item => item.id !== id);
+            saveState();
+            renderHistoryAndStats();
+            showToast("Sessione eliminata");
+        }
+
+        function clearAllHistory() {
+            appState.history = [];
+            saveState();
+            renderHistoryAndStats();
+            closeModal('confirmClearModal');
+            showToast("Storico svuotato");
+        }
+
+        // ==================== BACKUP & RIPRISTINO DATI (JSON) ====================
+        function buildBackupPayload() {
+            return {
+                app: "Digiuno Tracker",
+                version: 3,
+                exportedAt: new Date().toISOString(),
+                data: {
+                    isFasting: appState.isFasting,
+                    startTime: appState.startTime,
+                    targetHours: appState.targetHours,
+                    protocolMode: appState.protocolMode,
+                    protocolLabel: appState.protocolLabel,
+                    hydration: appState.hydration,
+                    history: appState.history
+                }
+            };
+        }
+
+        function exportBackupJSON() {
+            try {
+                const payload = buildBackupPayload();
+                const jsonString = JSON.stringify(payload, null, 2);
+                const filename = `digiuno_tracker_backup_${getTodayDateString()}.json`;
+
+                const blob = new Blob([jsonString], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                showToast(`File ${filename} scaricato!`);
+            } catch (e) {
+                console.error("Fallback copia JSON:", e);
+                openExportTextModal();
+            }
+        }
+
+        function openExportTextModal() {
+            const payload = buildBackupPayload();
+            document.getElementById('exportJsonTextarea').value = JSON.stringify(payload, null, 2);
+            openModal('exportTextModal');
+        }
+
+        function copyJsonToClipboard() {
+            const textarea = document.getElementById('exportJsonTextarea');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast("JSON copiato negli appunti!");
+                closeModal('exportTextModal');
+            } catch (err) {
+                showToast("Seleziona il testo e copialo manualmente");
+            }
+        }
+
+        function triggerFileImport() {
+            const input = document.getElementById('jsonFileInput');
+            input.value = '';
+            input.click();
+        }
+
+        function handleFileSelected(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                validateAndPrepareImport(e.target.result);
+            };
+            reader.onerror = function() {
+                showToast("Errore nella lettura del file");
+            };
+            reader.readAsText(file);
+        }
+
+        function openPasteImportModal() {
+            document.getElementById('pasteJsonTextarea').value = '';
+            openModal('pasteImportModal');
+        }
+
+        function processPastedJson() {
+            const rawText = document.getElementById('pasteJsonTextarea').value.trim();
+            if (!rawText) {
+                showToast("Incolla prima il contenuto JSON");
+                return;
+            }
+            closeModal('pasteImportModal');
+            validateAndPrepareImport(rawText);
+        }
+
+        function validateAndPrepareImport(jsonText) {
+            try {
+                const parsed = JSON.parse(jsonText);
+                const importedData = (parsed && parsed.data && typeof parsed.data === 'object') ? parsed.data : parsed;
+
+                if (!importedData || !Array.isArray(importedData.history)) {
+                    showToast("File JSON non valido: storico mancante");
+                    return;
+                }
+
+                const cleanHistory = importedData.history
+                    .filter(item => item && typeof item.endTime === 'number' && typeof item.durationMs === 'number')
+                    .map(item => ({
+                        id: item.id || `${item.endTime}-${Math.random().toString(36).slice(2, 7)}`,
+                        startTime: item.startTime || (item.endTime - item.durationMs),
+                        endTime: item.endTime,
+                        durationMs: Math.max(0, item.durationMs),
+                        targetHours: Number(item.targetHours) || 16,
+                        protocolLabel: item.protocolLabel || `${Number(item.targetHours) || 16}h`,
+                        completed: Boolean(item.completed)
+                    }));
+
+                pendingImportData = {
+                    isFasting: Boolean(importedData.isFasting),
+                    startTime: typeof importedData.startTime === 'number' ? importedData.startTime : null,
+                    targetHours: Number(importedData.targetHours) || 16,
+                    protocolMode: importedData.protocolMode || 'fixed',
+                    protocolLabel: importedData.protocolLabel || '16:8 Classico',
+                    hydration: importedData.hydration || null,
+                    history: cleanHistory
+                };
+
+                const activeNote = pendingImportData.isFasting ? " (include anche un digiuno attivo)" : "";
+                document.getElementById('importSummaryText').textContent =
+                    `Trovate ${cleanHistory.length} sessioni valide nel backup${activeNote}. Scegli come importarle:`;
+
+                openModal('importConfirmModal');
+            } catch (err) {
+                console.error("Errore parsing JSON:", err);
+                showToast("Errore: il contenuto non è un JSON valido");
+            }
+        }
+
+        function executeImport(mode) {
+            if (!pendingImportData) return;
+
+            if (mode === 'overwrite') {
+                appState.isFasting = pendingImportData.isFasting;
+                appState.startTime = pendingImportData.startTime;
+                appState.targetHours = pendingImportData.targetHours;
+                appState.protocolMode = pendingImportData.protocolMode;
+                appState.protocolLabel = pendingImportData.protocolLabel;
+                appState.history = pendingImportData.history;
+
+                if (pendingImportData.hydration && pendingImportData.hydration.date === getTodayDateString()) {
+                    appState.hydration = pendingImportData.hydration;
+                }
+            } else if (mode === 'merge') {
+                const existingIds = new Set(appState.history.map(h => h.id));
+                const newItems = pendingImportData.history.filter(h => !existingIds.has(h.id));
+
+                appState.history = [...newItems, ...appState.history].sort((a, b) => b.endTime - a.endTime);
+
+                if (!appState.isFasting && pendingImportData.isFasting && pendingImportData.startTime) {
+                    appState.isFasting = true;
+                    appState.startTime = pendingImportData.startTime;
+                    appState.targetHours = pendingImportData.targetHours;
+                    appState.protocolMode = pendingImportData.protocolMode;
+                    appState.protocolLabel = pendingImportData.protocolLabel;
+                }
+            }
+
+            pendingImportData = null;
+            saveState();
+
+            updateProtocolUI();
+            updateHydrationUI();
+            updateTimerUI();
+            renderHistoryAndStats();
+            if (appState.isFasting) {
+                startTimerLoop();
+            } else {
+                stopTimerLoop();
+            }
+
+            closeModal('importConfirmModal');
+            showToast(mode === 'overwrite' ? "Backup ripristinato!" : "Sessioni unite allo storico!");
+        }
+
+        // ==================== GESTIONE MODALI ====================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // ==================== INIZIALIZZAZIONE ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            setupDynamicPwaAssets();
+            registerInlineServiceWorker();
+            updatePwaInstallUI();
+
+            loadState();
+            initProtocolButtons();
+            updateHydrationUI();
+            updateTimerUI();
+            if (appState.isFasting) {
+                startTimerLoop();
+            }
+        });
+    </script>
+</body>
+</html>
