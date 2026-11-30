@@ -1,1107 +1,1627 @@
 <!DOCTYPE html>
-<html lang="it" class="dark">
+<html lang="it">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#0f172a">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Digiuno Tracker">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="application-name" content="Digiuno Tracker">
-    <meta name="description" content="Monitoraggio del digiuno intermittente, fasi metaboliche, idratazione e backup JSON offline.">
-    <title>Digiuno Tracker - PWA Digiuno Intermittente</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Digiuno Tracker" />
+  <title>Digiuno Tracker</title>
 
-    <!-- Link PWA popolati dinamicamente all'avvio tramite Canvas & Blob URL -->
-    <link id="pwa-favicon" rel="icon" type="image/png">
-    <link id="pwa-apple-icon" rel="apple-touch-icon">
-    <link id="pwa-manifest" rel="manifest">
+  <!-- Icona SVG inline + Manifest dinamico per installazione PWA completa -->
+  <link id="app-icon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Ccircle cx='256' cy='256' r='190' fill='none' stroke='%231e293b' stroke-width='26'/%3E%3Cpath d='M256 66 A190 190 0 1 1 85 338' fill='none' stroke='%2310b981' stroke-width='26' stroke-linecap='round'/%3E%3Cpath d='M188 156 H324 M188 356 H324 M202 156 L256 244 L310 156 M202 356 L256 268 L310 356' fill='none' stroke='%2322d3ee' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolygon points='226,336 286,336 256,288' fill='%2310b981'/%3E%3C/svg%3E" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+  <link id="manifest-link" rel="manifest" href="" />
 
-    <!-- Caricamento Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Supporto safe-area per dispositivi con notch / barra gesture */
-        body {
-            padding-top: env(safe-area-inset-top, 0px);
-            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-        }
-        .safe-bottom-nav {
-            padding-bottom: env(safe-area-inset-bottom, 0px);
-            height: calc(4.25rem + env(safe-area-inset-bottom, 0px));
-        }
-    </style>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --accent: #22d3ee;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 88px;
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.7);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill-badge {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .icon-btn.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    main {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .tab-view {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .tab-view.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .card-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Install Banner */
+    #install-banner {
+      display: none;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(34, 211, 238, 0.15));
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Protocol Selector */
+    .protocols {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .protocols::-webkit-scrollbar { display: none; }
+
+    .proto-btn {
+      flex: 0 0 auto;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 8px 13px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .proto-btn.active {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Timer Ring */
+    .timer-container {
+      position: relative;
+      width: 248px;
+      height: 248px;
+      margin: 10px auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .timer-svg {
+      position: absolute;
+      inset: 0;
+      transform: rotate(-90deg);
+    }
+
+    .timer-bg {
+      fill: none;
+      stroke: var(--surface-2);
+      stroke-width: 14;
+    }
+
+    .timer-progress {
+      fill: none;
+      stroke: url(#grad);
+      stroke-width: 14;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.5s ease;
+    }
+
+    .timer-center {
+      text-align: center;
+      z-index: 2;
+      padding: 0 18px;
+    }
+
+    .status-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--primary);
+    }
+
+    .status-tag.eating {
+      background: rgba(34, 211, 238, 0.16);
+      color: var(--accent);
+    }
+
+    .timer-digits {
+      font-size: 2.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .timer-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .time-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .time-box {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .time-box label {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .time-box span {
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .edit-link {
+      color: var(--accent);
+      font-size: 0.75rem;
+      text-decoration: underline;
+      cursor: pointer;
+      margin-left: 4px;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), #0d9488);
+      color: #042f2e;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: 0.85rem;
+    }
+
+    .btn-sm {
+      width: auto;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      border-radius: 10px;
+    }
+
+    /* Metabolic Phases */
+    .phase-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+      opacity: 0.55;
+    }
+
+    .phase-item.reached {
+      opacity: 1;
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .phase-item.current {
+      opacity: 1;
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.15);
+    }
+
+    .phase-badge {
+      min-width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
+
+    /* Mood / Energy quick buttons */
+    .mood-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .mood-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .mood-btn.selected {
+      border-color: var(--primary);
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--primary);
+    }
+
+    /* Hydration */
+    .water-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .water-bar-wrap {
+      flex: 1;
+      height: 10px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .water-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #22d3ee);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    /* Macro quick tracker */
+    .macro-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .macro-box {
+      background: var(--surface-2);
+      padding: 10px;
+      border-radius: 12px;
+    }
+
+    .macro-box input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 8px;
+      margin-top: 4px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    /* Weight Chart & Form */
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="number"], input[type="datetime-local"], input[type="text"], textarea {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    input:focus, textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .weight-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .stat-mini {
+      background: var(--surface-2);
+      padding: 10px 8px;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .stat-mini .val {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .stat-mini .lbl {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    #weight-canvas {
+      width: 100%;
+      height: 150px;
+      background: var(--surface-2);
+      border-radius: 12px;
+      display: block;
+    }
+
+    /* Calendar Grid */
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+
+    .cal-dow {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      padding-bottom: 4px;
+    }
+
+    .cal-day {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .cal-day.empty {
+      background: transparent;
+    }
+
+    .cal-day.done {
+      background: rgba(16, 185, 129, 0.25);
+      border: 1px solid var(--primary);
+      color: var(--text);
+      font-weight: 800;
+    }
+
+    .cal-day.partial {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid var(--warning);
+      color: var(--text);
+    }
+
+    .cal-day.today {
+      outline: 2px solid var(--accent);
+    }
+
+    /* History List */
+    .hist-item {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .hist-dur {
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--primary);
+    }
+
+    /* Bottom Navigation */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 4px 12px;
+      z-index: 30;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 10px;
+    }
+
+    .nav-btn.active {
+      color: var(--primary);
+    }
+
+    .nav-icon {
+      font-size: 1.2rem;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 82px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary);
+      color: #042f2e;
+      font-weight: 700;
+      font-size: 0.84rem;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 60;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
+<body>
 
-    <!-- Contenitore Principale Responsive -->
-    <div class="w-full max-w-lg mx-auto flex-1 flex flex-col px-4 pt-4 sm:px-6">
-        
-        <!-- Banner Installazione Rapida PWA (Mostrato automaticamente quando beforeinstallprompt è disponibile) -->
-        <div id="topInstallBanner" class="hidden mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/20 via-cyan-500/15 to-indigo-500/20 border border-emerald-500/40 shadow-lg shadow-emerald-500/10 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0 shadow-md">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.4">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                </div>
-                <div class="min-w-0">
-                    <p class="text-xs font-extrabold text-white truncate">Installa App sul Telefono</p>
-                    <p class="text-[11px] text-emerald-300/90 truncate">Accesso rapido e funzionamento 100% offline</p>
-                </div>
-            </div>
-            <button onclick="triggerPwaInstall()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shrink-0 transition active:scale-95">
-                Installa
-            </button>
-        </div>
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Digiuno Tracker</span>
+    </div>
+    <div class="header-actions">
+      <div class="pill-badge" title="Giorni consecutivi">🔥 <span id="streak-badge">0</span>g</div>
+      <button id="notif-btn" class="icon-btn" onclick="toggleNotifications()" title="Notifiche">🔔 Off</button>
+    </div>
+  </header>
 
-        <!-- Header App -->
-        <header class="flex items-center justify-between mb-4">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-slate-900 border border-emerald-500/30 flex items-center justify-center shadow-lg shadow-emerald-500/15 text-emerald-400">
-                    <!-- Icona Clessidra / Cerchio Luminoso -->
-                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10" class="text-emerald-500/40"></circle>
-                        <path d="M8 6h8"></path>
-                        <path d="M8 18h8"></path>
-                        <path d="M9 6c0 3 3 4.5 3 6s-3 3-3 6"></path>
-                        <path d="M15 6c0 3-3 4.5-3 6s3 3 3 6"></path>
-                    </svg>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">Digiuno Tracker</h1>
-                        <span id="standaloneBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                            App Installata • Offline Ready
-                        </span>
-                    </div>
-                    <p class="text-[11px] font-medium text-slate-400">Chetosi, Autofagia & Benessere</p>
-                </div>
-            </div>
-
-            <!-- Pulsante Rapido Backup / Installa -->
-            <button id="headerActionBtn" onclick="handleHeaderQuickAction()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-400 transition">
-                <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
-                <span id="headerActionLabel">Installa</span>
-            </button>
-        </header>
-
-        <!-- ==================== SCHEDA 1: TIMER ==================== -->
-        <main id="tab-timer" class="flex-1 flex flex-col gap-4">
-            
-            <!-- Selettore Protocolli -->
-            <section class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-4 border border-slate-800/80 shadow-lg">
-                <div class="flex items-center justify-between mb-3">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Protocollo Digiuno</span>
-                    <span id="protocolBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">16:8 Classico</span>
-                </div>
-                <div class="grid grid-cols-5 gap-1.5" id="protocolButtons">
-                    <button data-hours="16" data-mode="fixed" data-label="16:8 Classico" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">16:8</button>
-                    <button data-hours="18" data-mode="fixed" data-label="18:6 Avanzato" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">18:6</button>
-                    <button data-hours="20" data-mode="fixed" data-label="20:4 Warrior" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">20:4</button>
-                    <button data-hours="23" data-mode="fixed" data-label="OMAD (23:1)" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">OMAD</button>
-                    <button data-hours="24" data-mode="open" data-label="Libero (24h+)" class="proto-btn py-2.5 rounded-xl text-xs font-bold transition">Libero</button>
-                </div>
-            </section>
-
-            <!-- Card Timer Circolare Interattivo -->
-            <section class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-xl flex flex-col items-center relative">
-                
-                <!-- Badge Fase Metabolica Corrente -->
-                <button onclick="switchTab('phases')" class="group mb-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800/90 border border-slate-700/70 text-xs font-medium transition hover:border-cyan-500/50">
-                    <span id="stageDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
-                    <span id="stageTitle" class="text-slate-200 font-semibold">Pronto per iniziare</span>
-                    <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-400 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <polyline points="9 18 15 12 9 6"></polyline>
-                    </svg>
-                </button>
-
-                <!-- Anello SVG con Gradiente Smeraldo-Ciano -->
-                <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center my-1">
-                    <svg class="w-full h-full -rotate-90 transform" viewBox="0 0 260 260">
-                        <defs>
-                            <linearGradient id="fastRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#10b981" />
-                                <stop offset="55%" stop-color="#06b6d4" />
-                                <stop offset="100%" stop-color="#38bdf8" />
-                            </linearGradient>
-                        </defs>
-                        <!-- Traccia Sfondo -->
-                        <circle cx="130" cy="130" r="112" stroke="currentColor" stroke-width="14" fill="transparent" class="text-slate-800/90" />
-                        <!-- Barra Progresso -->
-                        <circle id="progressRing" cx="130" cy="130" r="112" stroke="url(#fastRingGradient)" stroke-width="14" stroke-linecap="round" fill="transparent"
-                            stroke-dasharray="703.71" stroke-dashoffset="703.71" class="transition-all duration-700 ease-out" />
-                    </svg>
-
-                    <!-- Dati Centrali (Cliccabile per alternare Trascorso / Rimanente) -->
-                    <button onclick="toggleTimerDisplayMode()" title="Tocca per alternare tempo trascorso e rimanente" class="absolute inset-4 rounded-full flex flex-col items-center justify-center text-center px-3 focus:outline-none group">
-                        <span id="statusPill" class="text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 mb-1.5">
-                            In Pausa
-                        </span>
-                        <span id="timerModeLabel" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-cyan-400 transition">
-                            Tempo Trascorso ⇄
-                        </span>
-                        <div id="mainTimerDigits" class="text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums text-white my-0.5">
-                            00:00:00
-                        </div>
-                        <div class="mt-1 flex items-center gap-2 text-xs font-medium">
-                            <span id="percentBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 font-bold">0%</span>
-                            <span class="text-slate-600">•</span>
-                            <span id="subTimerInfo" class="text-slate-400 tabular-nums">Obiettivo 16h</span>
-                        </div>
-                    </button>
-                </div>
-
-                <!-- Orari Inizio e Fine Prevista -->
-                <div class="w-full grid grid-cols-2 gap-2.5 mt-3 pt-3.5 border-t border-slate-800/80">
-                    <div class="bg-slate-950/60 rounded-2xl p-3 border border-slate-800/60 flex flex-col">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Inizio</span>
-                            <button id="editStartBtn" onclick="openEditStartModal()" class="hidden text-[11px] font-bold text-cyan-400 hover:text-cyan-300 transition">
-                                Modifica Inizio
-                            </button>
-                        </div>
-                        <span id="startTimeText" class="text-xs sm:text-sm font-bold text-slate-200">--:--</span>
-                    </div>
-                    <div class="bg-slate-950/60 rounded-2xl p-3 border border-slate-800/60 flex flex-col">
-                        <span id="endLabelText" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fine Prevista</span>
-                        <span id="endTimeText" class="text-xs sm:text-sm font-bold text-slate-200">--:--</span>
-                    </div>
-                </div>
-
-                <!-- Descrizione Fase Metabolica Attuale -->
-                <p id="stageDesc" class="mt-3.5 text-xs text-center text-slate-400 leading-relaxed max-w-xs">
-                    Scegli un protocollo e premi "Inizia Digiuno" al termine del tuo ultimo pasto.
-                </p>
-
-                <!-- Pulsante Principale Avvia / Termina -->
-                <div class="w-full mt-4">
-                    <button id="mainActionBtn" onclick="handleMainAction()" class="w-full py-4 px-6 rounded-2xl font-bold text-base text-slate-950 bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 hover:opacity-95 shadow-lg shadow-cyan-500/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                        </svg>
-                        <span>Inizia Digiuno</span>
-                    </button>
-                </div>
-            </section>
-
-            <!-- Card Idratazione & Elettroliti -->
-            <section class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-4 sm:p-5 border border-slate-800/80 shadow-lg">
-                <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center border border-cyan-500/20">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
-                            </svg>
-                        </div>
-                        <div>
-                            <h2 class="text-sm font-bold text-white">Idratazione & Elettroliti</h2>
-                            <p class="text-xs text-slate-400">
-                                <span id="waterCurrent" class="font-bold text-cyan-400">0</span> / <span id="waterGoalDisplay">2500</span> ml oggi
-                            </p>
-                        </div>
-                    </div>
-                    <button onclick="openWaterGoalModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-[11px] font-semibold text-slate-300 transition">
-                        Obiettivo
-                    </button>
-                </div>
-
-                <!-- Barra Progresso Acqua -->
-                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-3.5">
-                    <div id="waterProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-500 rounded-full transition-all duration-500" style="width: 0%"></div>
-                </div>
-
-                <!-- Pulsanti Rapidi Acqua -->
-                <div class="grid grid-cols-3 gap-2 mb-2.5">
-                    <button onclick="updateWater(-250)" class="py-2.5 px-2 rounded-2xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-bold transition flex flex-col items-center justify-center active:scale-95">
-                        <span>-250 ml</span>
-                        <span class="text-[10px] font-normal text-slate-500">Correggi</span>
-                    </button>
-                    <button onclick="updateWater(250)" class="py-2.5 px-2 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/20 text-cyan-400 text-xs font-bold transition flex flex-col items-center justify-center active:scale-95">
-                        <span>+250 ml</span>
-                        <span class="text-[10px] font-normal opacity-80">Bicchiere</span>
-                    </button>
-                    <button onclick="updateWater(500)" class="py-2.5 px-2 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/20 text-cyan-400 text-xs font-bold transition flex flex-col items-center justify-center active:scale-95">
-                        <span>+500 ml</span>
-                        <span class="text-[10px] font-normal opacity-80">Borraccia</span>
-                    </button>
-                </div>
-
-                <!-- Riga Contatore Elettroliti con +/- -->
-                <div class="flex items-center justify-between bg-slate-950/60 border border-slate-800/70 rounded-2xl px-3.5 py-2.5">
-                    <div>
-                        <span class="text-xs font-bold text-amber-400 block">Elettroliti (Sale / Mg / K)</span>
-                        <span class="text-[11px] text-slate-400">Dosi assunte oggi: <strong id="electroCount" class="text-white">0</strong></span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="updateElectrolytes(-1)" aria-label="Rimuovi dose elettroliti" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-extrabold text-base flex items-center justify-center active:scale-95 transition">
-                            −
-                        </button>
-                        <button onclick="updateElectrolytes(1)" aria-label="Aggiungi dose elettroliti" class="w-9 h-9 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-400 font-extrabold text-base flex items-center justify-center active:scale-95 transition">
-                            +
-                        </button>
-                    </div>
-                </div>
-            </section>
-        </main>
-
-        <!-- ==================== SCHEDA 2: FASI & GUIDA ==================== -->
-        <section id="tab-phases" class="hidden flex-1 flex flex-col gap-4">
-            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-lg">
-                <div class="flex items-center justify-between mb-2">
-                    <h2 class="text-base font-bold text-white">Timeline Fasi Metaboliche</h2>
-                    <span id="phasesCurrentBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Non attivo</span>
-                </div>
-                <p id="nextPhaseCountdownText" class="text-xs text-cyan-400 font-semibold mb-4">
-                    Avvia un digiuno per monitorare l'avanzamento in tempo reale.
-                </p>
-
-                <!-- Timeline Verticale delle 5 Fasi -->
-                <div id="phasesTimelineContainer" class="space-y-3.5 relative before:absolute before:inset-y-2 before:left-3.5 before:w-0.5 before:bg-slate-800">
-                    <!-- Popolato dinamicamente via JS -->
-                </div>
-            </div>
-
-            <!-- Consigli Pratici durante il Digiuno -->
-            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-lg">
-                <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
-                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                    </svg>
-                    Cosa è permesso durante il digiuno
-                </h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
-                        <span class="font-bold text-cyan-400 block mb-0.5">Acqua Naturale o Frizzante</span>
-                        <span class="text-slate-400">A volontà, anche con una fettina di limone non spremuto per freschezza.</span>
-                    </div>
-                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
-                        <span class="font-bold text-emerald-400 block mb-0.5">Caffè Amaro & Espresso</span>
-                        <span class="text-slate-400">Senza zucchero, latte, panna o dolcificanti calorici. Aiuta la lipolisi.</span>
-                    </div>
-                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
-                        <span class="font-bold text-teal-400 block mb-0.5">Tè Verde, Nero & Tisane</span>
-                        <span class="text-slate-400">Infusi puri in foglie o bustina senza zuccheri aggiunti o miele.</span>
-                    </div>
-                    <div class="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
-                        <span class="font-bold text-amber-400 block mb-0.5">Elettroliti Puri</span>
-                        <span class="text-slate-400">Un pizzico di sale marino integrale o integratori di magnesio/potassio senza zuccheri.</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== SCHEDA 3: STORICO, BACKUP & INSTALLAZIONE ==================== -->
-        <section id="tab-history" class="hidden flex-1 flex flex-col gap-4">
-            
-            <!-- Statistiche Riepilogative -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div class="bg-slate-900/75 backdrop-blur-md rounded-2xl p-3.5 border border-slate-800/80 text-center">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Completati</span>
-                    <div class="text-xl font-extrabold text-emerald-400" id="statCompleted">0</div>
-                </div>
-                <div class="bg-slate-900/75 backdrop-blur-md rounded-2xl p-3.5 border border-slate-800/80 text-center">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Serie (Streak)</span>
-                    <div class="text-xl font-extrabold text-cyan-400" id="statStreak">0g</div>
-                </div>
-                <div class="bg-slate-900/75 backdrop-blur-md rounded-2xl p-3.5 border border-slate-800/80 text-center">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Media Durata</span>
-                    <div class="text-xl font-extrabold text-sky-400" id="statAvg">0h</div>
-                </div>
-                <div class="bg-slate-900/75 backdrop-blur-md rounded-2xl p-3.5 border border-slate-800/80 text-center">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Totale Ore</span>
-                    <div class="text-xl font-extrabold text-teal-400" id="statTotalHours">0h</div>
-                </div>
-            </div>
-
-            <!-- Card Dedicata: Installa come App (PWA) -->
-            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-emerald-500/25 shadow-lg">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h2 class="text-base font-bold text-white">Installa come App</h2>
-                            <span id="pwaStatusTag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-cyan-400">PWA Pronta</span>
-                        </div>
-                        <p id="pwaInstallCardDesc" class="text-xs text-slate-400 mt-1 leading-relaxed">
-                            Installa Digiuno Tracker sulla schermata Home del telefono per usarla a schermo intero e completamente offline.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
-                    <button id="cardInstallBtn" onclick="triggerPwaInstall()" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold transition flex items-center justify-center gap-2 shadow-md shadow-emerald-500/15 active:scale-[0.99]">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.4">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="7 10 12 15 17 10"></polyline>
-                            <line x1="12" y1="15" x2="12" y2="3"></line>
-                        </svg>
-                        <span id="cardInstallBtnLabel">Installa App</span>
-                    </button>
-                    <button onclick="openModal('installGuideModal')" class="py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-                        Guida Android / iOS
-                    </button>
-                </div>
-            </div>
-
-            <!-- Sezione Backup & Ripristino Dati (JSON) -->
-            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-lg">
-                <h2 class="text-base font-bold text-white flex items-center gap-2">
-                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                        <polyline points="7 3 7 8 15 8"></polyline>
-                    </svg>
-                    Backup & Ripristino Dati JSON
-                </h2>
-                <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-                    Salva una copia di sicurezza dello storico, del timer corrente e dell'idratazione prima di cambiare telefono o reinstallare l'app.
-                </p>
-
-                <!-- Pulsanti Principali Esporta / Importa -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
-                    <button onclick="exportBackupJSON()" class="py-3 px-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold transition flex items-center justify-center gap-2 active:scale-[0.99]">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="7 10 12 15 17 10"></polyline>
-                            <line x1="12" y1="15" x2="12" y2="3"></line>
-                        </svg>
-                        <span>Esporta Backup (.json)</span>
-                    </button>
-
-                    <button onclick="triggerFileImport()" class="py-3 px-4 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-400 text-xs font-bold transition flex items-center justify-center gap-2 active:scale-[0.99]">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="17 8 12 3 7 8"></polyline>
-                            <line x1="12" y1="3" x2="12" y2="15"></line>
-                        </svg>
-                        <span>Importa da File (.json)</span>
-                    </button>
-                </div>
-
-                <!-- Opzioni Secondarie Copia / Incolla JSON (WebView / APK) -->
-                <div class="grid grid-cols-2 gap-2 mt-2.5">
-                    <button onclick="openExportTextModal()" class="py-2.5 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-[11px] font-semibold transition">
-                        Copia JSON negli Appunti
-                    </button>
-                    <button onclick="openPasteImportModal()" class="py-2.5 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-[11px] font-semibold transition">
-                        Incolla JSON
-                    </button>
-                </div>
-
-                <!-- Input File Nascosto -->
-                <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" onchange="handleFileSelected(event)">
-            </div>
-
-            <!-- Lista Cronologica Digiuni -->
-            <div class="bg-slate-900/75 backdrop-blur-md rounded-3xl p-5 border border-slate-800/80 shadow-lg flex-1 flex flex-col">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-base font-bold text-white">Cronologia Sessioni</h2>
-                    <button id="clearHistoryBtn" onclick="openModal('confirmClearModal')" class="text-xs font-semibold text-rose-400 hover:text-rose-300 transition">
-                        Svuota tutto
-                    </button>
-                </div>
-
-                <div id="historyList" class="flex flex-col gap-2.5 overflow-y-auto max-h-[420px] pr-1">
-                    <!-- Popolato via JS -->
-                </div>
-            </div>
-        </section>
-
+  <main>
+    <!-- Banner Installazione PWA -->
+    <div id="install-banner">
+      <div>
+        <div style="font-weight:700; font-size:0.88rem;">Installa su Schermata Home</div>
+        <div style="font-size:0.75rem; color:var(--text-muted);">Usa l'app a schermo intero e offline</div>
+      </div>
+      <button class="btn btn-primary btn-sm" id="install-btn">Installa</button>
     </div>
 
-    <!-- ==================== BOTTOM TAB BAR (STILE APP NATIVA) ==================== -->
-    <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-950/92 backdrop-blur-lg border-t border-slate-800/90 safe-bottom-nav">
-        <div class="max-w-lg mx-auto grid grid-cols-3 h-16 px-2">
-            <button id="nav-timer" onclick="switchTab('timer')" class="flex flex-col items-center justify-center gap-1 text-emerald-400 transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                </svg>
-                <span class="text-[11px] font-bold">Timer</span>
-            </button>
-
-            <button id="nav-phases" onclick="switchTab('phases')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
-                </svg>
-                <span class="text-[11px] font-semibold">Fasi & Guida</span>
-            </button>
-
-            <button id="nav-history" onclick="switchTab('history')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                    <line x1="18" y1="20" x2="18" y2="10"></line>
-                    <line x1="12" y1="20" x2="12" y2="4"></line>
-                    <line x1="6" y1="20" x2="6" y2="14"></line>
-                </svg>
-                <span class="text-[11px] font-semibold">Storico & Backup</span>
-            </button>
+    <!-- TAB 1: TIMER -->
+    <section id="tab-timer" class="tab-view active">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Protocollo</span>
+          <span class="card-sub" id="goal-label">Obiettivo: 16 ore</span>
         </div>
-    </nav>
-
-    <!-- ==================== MODALI CUSTOM (NO ALERT / CONFIRM) ==================== -->
-
-    <!-- Modale: Guida Installazione PWA Android / iOS / Hosting -->
-    <div id="installGuideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl max-h-[88vh] overflow-y-auto">
-            <div class="flex items-center justify-between mb-3">
-                <h3 class="text-lg font-extrabold text-white">Come Installare l'App</h3>
-                <button onclick="closeModal('installGuideModal')" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center font-bold">✕</button>
-            </div>
-            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
-                Puoi installare <strong>Digiuno Tracker</strong> sulla schermata Home del telefono senza passare dagli store:
-            </p>
-
-            <div class="space-y-3 text-xs">
-                <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
-                    <span class="font-bold text-emerald-400 block mb-1">1. Android (Chrome / Samsung Internet)</span>
-                    <p class="text-slate-300 leading-relaxed">
-                        Tocca il menu del browser (<strong>⋮</strong> o <strong>≡</strong> in alto o in basso) e seleziona <strong>"Installa app"</strong> oppure <strong>"Aggiungi a schermata Home"</strong>.
-                    </p>
-                </div>
-
-                <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
-                    <span class="font-bold text-cyan-400 block mb-1">2. iPhone / iPad (Safari)</span>
-                    <p class="text-slate-300 leading-relaxed">
-                        Tocca l'icona <strong>Condividi</strong> (il quadrato con la freccia verso l'alto nella barra in basso) e scegli <strong>"Aggiungi alla schermata Home"</strong>.
-                    </p>
-                </div>
-
-                <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25">
-                    <span class="font-bold text-amber-400 block mb-1">Nota Importante (HTTPS vs File Locale)</span>
-                    <p class="text-slate-300 leading-relaxed">
-                        I browser mobile richiedono una connessione <strong>HTTPS</strong> per abilitare il pulsante nativo "Installa app" e il Service Worker offline. Se stai aprendo il file HTML direttamente dalla memoria locale del telefono, caricalo gratuitamente su <strong>Netlify Drop</strong> o <strong>Tiiny.host</strong> per ottenere subito un link HTTPS installabile.
-                    </p>
-                </div>
-            </div>
-
-            <button onclick="closeModal('installGuideModal')" class="w-full mt-5 py-3 rounded-2xl bg-emerald-500 text-slate-950 text-sm font-extrabold hover:bg-emerald-400 transition">
-                Ho capito
-            </button>
+        <div class="protocols" id="protocol-list">
+          <button class="proto-btn active" data-hours="16" onclick="selectProtocol(16, this)">16:8</button>
+          <button class="proto-btn" data-hours="18" onclick="selectProtocol(18, this)">18:6</button>
+          <button class="proto-btn" data-hours="20" onclick="selectProtocol(20, this)">20:4</button>
+          <button class="proto-btn" data-hours="23" onclick="selectProtocol(23, this)">OMAD 23:1</button>
+          <button class="proto-btn" data-hours="custom" onclick="openCustomModal()">Personalizza</button>
         </div>
+
+        <div class="timer-container">
+          <svg class="timer-svg" width="248" height="248" viewBox="0 0 248 248">
+            <defs>
+              <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#10b981" />
+                <stop offset="100%" stop-color="#22d3ee" />
+              </linearGradient>
+            </defs>
+            <circle class="timer-bg" cx="124" cy="124" r="108" />
+            <circle id="timer-ring" class="timer-progress" cx="124" cy="124" r="108" stroke-dasharray="678.58" stroke-dashoffset="678.58" />
+          </svg>
+          <div class="timer-center">
+            <div id="status-tag" class="status-tag eating">Finestra Alimentare</div>
+            <div id="timer-display" class="timer-digits">00:00:00</div>
+            <div id="timer-subtext" class="timer-sub">Pronto per iniziare</div>
+          </div>
+        </div>
+
+        <div class="time-grid">
+          <div class="time-box">
+            <label>Inizio <span id="edit-start-btn" class="edit-link" style="display:none;" onclick="openEditStart()">Modifica</span></label>
+            <span id="start-time-txt">--:--</span>
+          </div>
+          <div class="time-box">
+            <label>Fine Prevista</label>
+            <span id="end-time-txt">--:--</span>
+          </div>
+        </div>
+
+        <button id="main-action-btn" class="btn btn-primary" onclick="toggleFasting()">Inizia Digiuno</button>
+      </div>
+
+      <!-- Diario Rapido Stato / Energia -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Come ti senti oggi?</span>
+          <span class="card-sub" id="mood-saved-txt">Annota nella sessione</span>
+        </div>
+        <div class="mood-grid">
+          <button class="mood-btn" data-mood="⚡ Energia alta" onclick="setMood('⚡ Energia alta', this)">⚡ Energia alta</button>
+          <button class="mood-btn" data-mood="🙂 Fame gestibile" onclick="setMood('🙂 Fame gestibile', this)">🙂 Gestibile</button>
+          <button class="mood-btn" data-mood="🥱 Stanchezza" onclick="setMood('🥱 Stanchezza', this)">🥱 Stanchezza</button>
+        </div>
+      </div>
+
+      <!-- Idratazione & Elettroliti -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">💧 Idratazione & Sali</span>
+          <span class="card-sub"><span id="water-ml">0</span> / <span id="water-goal-txt">2500</span> ml</span>
+        </div>
+        <div class="water-row">
+          <button class="btn btn-secondary btn-sm" onclick="addWater(-250)">-250 ml</button>
+          <button class="btn btn-primary btn-sm" onclick="addWater(250)">+1 Bicchiere (250 ml)</button>
+          <button class="btn btn-secondary btn-sm" id="electrolyte-btn" onclick="toggleElectrolytes()">🧂 Sali: No</button>
+        </div>
+        <div class="water-bar-wrap">
+          <div id="water-bar" class="water-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Riepilogo Macro Finestra Alimentare -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🍽️ Target Finestra Alimentare</span>
+          <span class="card-sub">Oggi</span>
+        </div>
+        <div class="macro-grid">
+          <div class="macro-box">
+            <label style="font-size:0.74rem; color:var(--text-muted);">Calorie (Target: 2150)</label>
+            <input type="number" id="kcal-input" placeholder="es. 2100" onchange="saveMacros()" />
+          </div>
+          <div class="macro-box">
+            <label style="font-size:0.74rem; color:var(--text-muted);">Proteine g (Target: 150)</label>
+            <input type="number" id="prot-input" placeholder="es. 150" onchange="saveMacros()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Fasi Metaboliche -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🧬 Fasi Metaboliche</span>
+          <span class="card-sub" id="current-phase-name">In attesa</span>
+        </div>
+        <div id="phases-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PESO -->
+    <section id="tab-weight" class="tab-view">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">⚖️ Tracciamento Peso</span>
+          <span class="card-sub">Mattino a digiuno</span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="weight-input" step="0.1" placeholder="Peso in kg (es. 89.5)" style="flex:1;" />
+          <button class="btn btn-primary btn-sm" onclick="addWeight()">Salva</button>
+        </div>
+
+        <div class="weight-stats">
+          <div class="stat-mini">
+            <div class="val" id="w-start">--</div>
+            <div class="lbl">Iniziale</div>
+          </div>
+          <div class="stat-mini">
+            <div class="val" id="w-current">--</div>
+            <div class="lbl">Attuale</div>
+          </div>
+          <div class="stat-mini">
+            <div class="val" id="w-diff">--</div>
+            <div class="lbl">Variazione</div>
+          </div>
+        </div>
+
+        <canvas id="weight-canvas" width="460" height="150"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Ultime Pesate</span>
+        </div>
+        <div id="weight-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CALENDARIO & STORICO -->
+    <section id="tab-history" class="tab-view">
+      <div class="card">
+        <div class="cal-header">
+          <button class="btn btn-secondary btn-sm" onclick="changeMonth(-1)">◀</button>
+          <span class="card-title" id="cal-month-label">Mese</span>
+          <button class="btn btn-secondary btn-sm" onclick="changeMonth(1)">▶</button>
+        </div>
+        <div class="cal-grid" id="calendar-grid"></div>
+        <div style="display:flex; gap:14px; justify-content:center; margin-top:10px; font-size:0.74rem; color:var(--text-muted);">
+          <span>🟢 Obiettivo raggiunto</span>
+          <span>🟡 Digiuno parziale</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📊 Statistiche Totali</span>
+        </div>
+        <div class="weight-stats" style="margin:0;">
+          <div class="stat-mini">
+            <div class="val" id="stat-total-fasts">0</div>
+            <div class="lbl">Digiuni</div>
+          </div>
+          <div class="stat-mini">
+            <div class="val" id="stat-avg-hours">0h</div>
+            <div class="lbl">Media Ore</div>
+          </div>
+          <div class="stat-mini">
+            <div class="val" id="stat-best-streak">0g</div>
+            <div class="lbl">Record Streak</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Storico Sessioni</span>
+        </div>
+        <div id="history-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: BACKUP & IMPOSTAZIONI -->
+    <section id="tab-settings" class="tab-view">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">💾 Backup & Ripristino Dati</span>
+        </div>
+        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:12px;">
+          Tutti i tuoi dati sono salvati localmente su questo dispositivo. Esporta periodicamente un backup JSON per sicurezza.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn btn-primary btn-sm" onclick="exportBackup()">Esporta / Copia Backup JSON</button>
+          <button class="btn btn-secondary btn-sm" onclick="toggleImportBox()">Importa da testo JSON</button>
+        </div>
+        <div id="import-box" style="display:none; margin-top:12px;">
+          <textarea id="import-text" rows="4" placeholder="Incolla qui il codice JSON salvato in precedenza..." style="width:100%; margin-bottom:8px;"></textarea>
+          <button class="btn btn-primary btn-sm" onclick="importBackup()">Ripristina Dati</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">⚙️ Preferenze</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <span style="font-size:0.85rem;">Obiettivo Acqua Giornaliero (ml)</span>
+          <input type="number" id="water-goal-input" value="2500" step="250" style="width:95px;" onchange="updateWaterGoal()" />
+        </div>
+        <button class="btn btn-danger btn-sm" style="width:100%; margin-top:8px;" onclick="resetAllData()">Azzera tutti i dati dell'app</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navigazione Inferiore -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('timer', this)">
+      <span class="nav-icon">⏱️</span>
+      <span>Timer</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('weight', this)">
+      <span class="nav-icon">⚖️</span>
+      <span>Peso</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('history', this)">
+      <span class="nav-icon">📅</span>
+      <span>Storico</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('settings', this)">
+      <span class="nav-icon">⚙️</span>
+      <span>Backup</span>
+    </button>
+  </nav>
+
+  <!-- Modale Modifica Orario Inizio -->
+  <div id="edit-start-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <span class="card-title">Modifica Orario di Inizio</span>
+      </div>
+      <input type="datetime-local" id="edit-start-input" style="width:100%; margin-bottom:12px;" />
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary" onclick="closeModal('edit-start-modal')">Annulla</button>
+        <button class="btn btn-primary" onclick="saveNewStart()">Salva</button>
+      </div>
     </div>
+  </div>
 
-    <!-- Modale: Modifica Orario Inizio -->
-    <div id="editStartModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
-            <h3 class="text-lg font-bold text-white mb-1">Modifica Inizio Digiuno</h3>
-            <p class="text-xs text-slate-400 mb-4">Imposta manualmente data e ora del tuo ultimo pasto.</p>
-            <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">Data e Ora di Inizio</label>
-            <input type="datetime-local" id="startDateTimeInput" class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-5">
-            <div class="flex gap-2.5">
-                <button onclick="closeModal('editStartModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-sm font-bold hover:bg-slate-700 transition">Annulla</button>
-                <button onclick="saveEditedStartTime()" class="flex-1 py-3 rounded-2xl bg-emerald-500 text-slate-950 text-sm font-bold hover:bg-emerald-400 transition">Salva</button>
-            </div>
-        </div>
+  <!-- Modale Durata Personalizzata -->
+  <div id="custom-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <span class="card-title">Ore di Digiuno Personalizzate</span>
+      </div>
+      <input type="number" id="custom-hours-input" min="1" max="120" value="16" style="width:100%; margin-bottom:12px;" />
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary" onclick="closeModal('custom-modal')">Annulla</button>
+        <button class="btn btn-primary" onclick="saveCustomProtocol()">Applica</button>
+      </div>
     </div>
+  </div>
 
-    <!-- Modale: Obiettivo Idratazione -->
-    <div id="waterGoalModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
-            <h3 class="text-lg font-bold text-white mb-1">Obiettivo Idratazione</h3>
-            <p class="text-xs text-slate-400 mb-4">Imposta quanti millilitri di acqua vuoi bere ogni giorno.</p>
-            <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">Obiettivo Giornaliero (ml)</label>
-            <input type="number" id="waterGoalInput" min="500" max="10000" step="250" value="2500" class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-white text-lg font-bold focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-5">
-            <div class="flex gap-2.5">
-                <button onclick="closeModal('waterGoalModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-sm font-bold">Annulla</button>
-                <button onclick="saveWaterGoal()" class="flex-1 py-3 rounded-2xl bg-cyan-500 text-slate-950 text-sm font-bold hover:bg-cyan-400 transition">Salva</button>
+  <div id="toast" class="toast">Salvato!</div>
+
+  <script>
+    // --- CONFIGURAZIONE PWA DINAMICA (ICONA + MANIFEST) ---
+    (function setupPWA() {
+      const svgIcon = document.getElementById('app-icon').href;
+      document.getElementById('apple-touch-icon').href = svgIcon;
+      const manifest = {
+        name: "Digiuno Tracker",
+        short_name: "Digiuno",
+        start_url: "./",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [
+          { src: svgIcon, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+          { src: svgIcon, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      document.getElementById('manifest-link').href = URL.createObjectURL(blob);
+    })();
+
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const banner = document.getElementById('install-banner');
+      banner.style.display = 'flex';
+      document.getElementById('install-btn').onclick = async () => {
+        banner.style.display = 'none';
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      };
+    });
+
+    // --- STATO APPLICAZIONE ---
+    const DEFAULT_STATE = {
+      isFasting: false,
+      startTime: null,
+      targetHours: 16,
+      currentMood: "",
+      notifiedPhases: [],
+      lastWaterNotif: 0,
+      notificationsEnabled: false,
+      waterGoal: 2500,
+      dailyLogs: {}, // key: YYYY-MM-DD -> { water, electrolytes, kcal, prot }
+      history: [],   // { id, start, end, durationHours, targetHours, mood }
+      weights: []    // { date: YYYY-MM-DD, ts, weight }
+    };
+
+    let state = JSON.parse(localStorage.getItem('digiuno_tracker_v2')) || DEFAULT_STATE;
+    let calDate = new Date();
+
+    function saveState() {
+      localStorage.setItem('digiuno_tracker_v2', JSON.stringify(state));
+    }
+
+    function todayKey(d = new Date()) {
+      return d.toISOString().split('T')[0];
+    }
+
+    function getTodayLog() {
+      const k = todayKey();
+      if (!state.dailyLogs[k]) {
+        state.dailyLogs[k] = { water: 0, electrolytes: false, kcal: "", prot: "" };
+      }
+      return state.dailyLogs[k];
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // --- FASI METABOLICHE ---
+    const PHASES = [
+      { h: 0, title: "Digestione & Assorbimento", desc: "Livelli di insulina in graduale discesa." },
+      { h: 4, title: "Stabilizzazione Glicemia", desc: "L'insulina scende; il corpo inizia a usare le riserve." },
+      { h: 12, title: "Inizio Chetosi Leggera", desc: "Esaurimento glicogeno epatico, avvio lipolisi." },
+      { h: 16, title: "Autofagia Cellulare", desc: "Riciclo cellulare attivo e picco di ormone GH." },
+      { h: 24, title: "Chetosi Profonda", desc: "Massima ossidazione dei grassi e lucidità mentale." }
+    ];
+
+    function renderPhases(elapsedHours) {
+      const list = document.getElementById('phases-list');
+      let currentTitle = state.isFasting ? PHASES[0].title : "Finestra Alimentare";
+      list.innerHTML = PHASES.map((p, idx) => {
+        const nextH = PHASES[idx + 1] ? PHASES[idx + 1].h : 999;
+        const reached = state.isFasting && elapsedHours >= p.h;
+        const isCurrent = state.isFasting && elapsedHours >= p.h && elapsedHours < nextH;
+        if (isCurrent) currentTitle = p.title;
+        return `
+          <div class="phase-item ${reached ? 'reached' : ''} ${isCurrent ? 'current' : ''}">
+            <div class="phase-badge">${p.h}h</div>
+            <div>
+              <div style="font-weight:700; font-size:0.86rem;">${p.title}</div>
+              <div style="font-size:0.76rem; color:var(--text-muted);">${p.desc}</div>
             </div>
-        </div>
-    </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('current-phase-name').textContent = currentTitle;
+    }
 
-    <!-- Modale: Conferma Fine Digiuno -->
-    <div id="endFastModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center">
-            <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-4 border border-emerald-500/20">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>
-                </svg>
-            </div>
-            <h3 id="endModalTitle" class="text-lg font-bold text-white mb-1">Terminare il digiuno?</h3>
-            <p id="endModalDesc" class="text-xs text-slate-400 mb-5 leading-relaxed">Vuoi salvare questa sessione nel tuo storico?</p>
-            <div class="flex flex-col gap-2">
-                <button onclick="confirmEndFast(true)" class="w-full py-3 rounded-2xl bg-emerald-500 text-slate-950 text-sm font-bold hover:bg-emerald-400 transition">Termina e Salva Sessione</button>
-                <button onclick="confirmEndFast(false)" class="w-full py-2.5 rounded-2xl bg-rose-500/15 text-rose-400 text-xs font-bold hover:bg-rose-500/25 transition">Scarta senza Salvare</button>
-                <button onclick="closeModal('endFastModal')" class="w-full py-2 rounded-2xl text-slate-400 text-xs font-semibold hover:text-white">Continua a digiunare</button>
-            </div>
-        </div>
-    </div>
+    // --- TIMER & PROTOCOLLI ---
+    function selectProtocol(hours, btn) {
+      state.targetHours = hours;
+      document.querySelectorAll('.proto-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('goal-label').textContent = `Obiettivo: ${hours} ore`;
+      saveState();
+      updateTimerUI();
+    }
 
-    <!-- Modale: Conferma Importazione JSON -->
-    <div id="importConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
-            <div class="w-12 h-12 rounded-2xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center mb-3 border border-cyan-500/20">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="17 8 12 3 7 8"></polyline>
-                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
-            </div>
-            <h3 class="text-lg font-bold text-white mb-1">Ripristino Backup Valido</h3>
-            <p id="importSummaryText" class="text-xs text-slate-400 mb-5 leading-relaxed">
-                Trovate X sessioni nel file di backup. Come desideri procedere?
-            </p>
-            <div class="flex flex-col gap-2.5">
-                <button onclick="executeImport('merge')" class="w-full py-3 px-4 rounded-2xl bg-cyan-500 text-slate-950 text-xs font-extrabold hover:bg-cyan-400 transition">
-                    Unisci allo storico esistente
-                </button>
-                <button onclick="executeImport('overwrite')" class="w-full py-3 px-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold hover:bg-amber-500/25 transition">
-                    Sovrascrivi tutto (Ripristino completo)
-                </button>
-                <button onclick="closeModal('importConfirmModal')" class="w-full py-2 text-slate-400 text-xs font-semibold hover:text-white">
-                    Annulla
-                </button>
-            </div>
-        </div>
-    </div>
+    function openCustomModal() {
+      document.getElementById('custom-hours-input').value = state.targetHours;
+      document.getElementById('custom-modal').classList.add('open');
+    }
 
-    <!-- Modale: Copia Testo JSON -->
-    <div id="exportTextModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl">
-            <h3 class="text-lg font-bold text-white mb-1">Codice JSON di Backup</h3>
-            <p class="text-xs text-slate-400 mb-3">Copia questo testo e salvalo nelle tue note o su cloud per ripristinarlo in qualsiasi momento.</p>
-            <textarea id="exportJsonTextarea" readonly rows="7" class="w-full p-3 rounded-2xl bg-slate-950 border border-slate-800 text-emerald-400 font-mono text-[11px] focus:outline-none mb-4"></textarea>
-            <div class="flex gap-2.5">
-                <button onclick="closeModal('exportTextModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-xs font-bold">Chiudi</button>
-                <button onclick="copyJsonToClipboard()" class="flex-1 py-3 rounded-2xl bg-emerald-500 text-slate-950 text-xs font-bold hover:bg-emerald-400 transition">Copia negli Appunti</button>
-            </div>
-        </div>
-    </div>
+    function saveCustomProtocol() {
+      const val = parseInt(document.getElementById('custom-hours-input').value, 10);
+      if (val >= 1 && val <= 120) {
+        state.targetHours = val;
+        document.querySelectorAll('.proto-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('[data-hours="custom"]').classList.add('active');
+        document.getElementById('goal-label').textContent = `Obiettivo: ${val} ore`;
+        saveState();
+        updateTimerUI();
+      }
+      closeModal('custom-modal');
+    }
 
-    <!-- Modale: Incolla Testo JSON -->
-    <div id="pasteImportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl">
-            <h3 class="text-lg font-bold text-white mb-1">Incolla Backup JSON</h3>
-            <p class="text-xs text-slate-400 mb-3">Incolla qui il contenuto JSON esportato in precedenza.</p>
-            <textarea id="pasteJsonTextarea" rows="7" placeholder='{"app":"Digiuno Tracker", ...}' class="w-full p-3 rounded-2xl bg-slate-950 border border-slate-800 text-slate-200 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-4"></textarea>
-            <div class="flex gap-2.5">
-                <button onclick="closeModal('pasteImportModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-xs font-bold">Annulla</button>
-                <button onclick="processPastedJson()" class="flex-1 py-3 rounded-2xl bg-cyan-500 text-slate-950 text-xs font-bold hover:bg-cyan-400 transition">Verifica Dati</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modale: Conferma Cancellazione Totale Storico -->
-    <div id="confirmClearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center">
-            <h3 class="text-lg font-bold text-white mb-2">Svuotare tutto lo storico?</h3>
-            <p class="text-xs text-slate-400 mb-5">Tutte le sessioni salvate verranno eliminate. Ti consigliamo di esportare prima un backup JSON.</p>
-            <div class="flex gap-2.5">
-                <button onclick="closeModal('confirmClearModal')" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 text-sm font-bold">Annulla</button>
-                <button onclick="clearAllHistory()" class="flex-1 py-3 rounded-2xl bg-rose-500 text-white text-sm font-bold hover:bg-rose-600 transition">Elimina Tutto</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-3">
-        <div id="toastMessage" class="px-4 py-2.5 rounded-2xl bg-slate-800 border border-slate-700 text-white text-xs font-bold shadow-2xl flex items-center gap-2">
-            Notifica
-        </div>
-    </div>
-
-    <script>
-        /**
-         * =========================================================================
-         * 1. MODULO PWA: GENERAZIONE ICONE PNG VIA CANVAS, MANIFEST BLOB & SW
-         * =========================================================================
-         */
-        let deferredPrompt = null;
-        let isStandaloneMode = false;
-
-        function generateAppIconDataUrl(size) {
-            const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
-
-            // Sfondo scuro #0f172a (Slate 900)
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(0, 0, size, size);
-
-            const cx = size / 2;
-            const cy = size / 2;
-
-            // Alone radiale smeraldo/ciano
-            const bgGlow = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.45);
-            bgGlow.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
-            bgGlow.addColorStop(0.6, 'rgba(6, 182, 212, 0.10)');
-            bgGlow.addColorStop(1, 'rgba(15, 23, 42, 0)');
-            ctx.fillStyle = bgGlow;
-            ctx.fillRect(0, 0, size, size);
-
-            // Cerchio luminoso esterno
-            const ringGrad = ctx.createLinearGradient(0, 0, size, size);
-            ringGrad.addColorStop(0, '#10b981');
-            ringGrad.addColorStop(1, '#06b6d4');
-
-            ctx.beginPath();
-            ctx.arc(cx, cy, size * 0.36, 0, Math.PI * 2);
-            ctx.strokeStyle = ringGrad;
-            ctx.lineWidth = Math.max(4, size * 0.045);
-            ctx.stroke();
-
-            // Clessidra stilizzata centrale smeraldo/bianca
-            const hw = size * 0.14;
-            const hh = size * 0.18;
-            ctx.strokeStyle = '#ecfdf5';
-            ctx.lineWidth = Math.max(3, size * 0.032);
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-
-            // Basi superiore e inferiore clessidra
-            ctx.beginPath();
-            ctx.moveTo(cx - hw, cy - hh);
-            ctx.lineTo(cx + hw, cy - hh);
-            ctx.moveTo(cx - hw, cy + hh);
-            ctx.lineTo(cx + hw, cy + hh);
-            ctx.stroke();
-
-            // Curve clessidra
-            ctx.beginPath();
-            ctx.moveTo(cx - hw * 0.85, cy - hh);
-            ctx.bezierCurveTo(cx - hw * 0.85, cy - hh * 0.2, cx, cy - hh * 0.1, cx, cy);
-            ctx.bezierCurveTo(cx, cy + hh * 0.1, cx - hw * 0.85, cy + hh * 0.2, cx - hw * 0.85, cy + hh);
-
-            ctx.moveTo(cx + hw * 0.85, cy - hh);
-            ctx.bezierCurveTo(cx + hw * 0.85, cy - hh * 0.2, cx, cy - hh * 0.1, cx, cy);
-            ctx.bezierCurveTo(cx, cy + hh * 0.1, cx + hw * 0.85, cy + hh * 0.2, cx + hw * 0.85, cy + hh);
-            ctx.stroke();
-
-            // Sabbia smeraldo inferiore
-            ctx.fillStyle = '#10b981';
-            ctx.beginPath();
-            ctx.moveTo(cx, cy + hh * 0.25);
-            ctx.lineTo(cx + hw * 0.65, cy + hh * 0.88);
-            ctx.lineTo(cx - hw * 0.65, cy + hh * 0.88);
-            ctx.closePath();
-            ctx.fill();
-
-            return canvas.toDataURL('image/png');
+    function toggleFasting() {
+      if (!state.isFasting) {
+        state.isFasting = true;
+        state.startTime = Date.now();
+        state.notifiedPhases = [];
+        state.lastWaterNotif = Date.now();
+        saveState();
+        showToast("Digiuno avviato!");
+      } else {
+        const end = Date.now();
+        const durHours = (end - state.startTime) / 3600000;
+        if (durHours >= 0.05) {
+          state.history.unshift({
+            id: Date.now(),
+            start: state.startTime,
+            end: end,
+            durationHours: Number(durHours.toFixed(2)),
+            targetHours: state.targetHours,
+            mood: state.currentMood || ""
+          });
+          showToast(`Digiuno salvato (${durHours.toFixed(1)}h)!`);
         }
+        state.isFasting = false;
+        state.startTime = null;
+        state.currentMood = "";
+        document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+        saveState();
+        renderAll();
+      }
+      updateTimerUI();
+    }
 
-        function setupDynamicPwaAssets() {
-            try {
-                const icon192 = generateAppIconDataUrl(192);
-                const icon512 = generateAppIconDataUrl(512);
+    function formatTime(ts) {
+      if (!ts) return "--:--";
+      const d = new Date(ts);
+      const day = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+      const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+      return `${day} ${time}`;
+    }
 
-                // Imposta favicon e apple-touch-icon
-                const faviconEl = document.getElementById('pwa-favicon');
-                const appleIconEl = document.getElementById('pwa-apple-icon');
-                if (faviconEl) faviconEl.href = icon192;
-                if (appleIconEl) appleIconEl.href = icon192;
+    function updateTimerUI() {
+      const ring = document.getElementById('timer-ring');
+      const circumference = 678.58;
+      const statusTag = document.getElementById('status-tag');
+      const digits = document.getElementById('timer-display');
+      const sub = document.getElementById('timer-subtext');
+      const btn = document.getElementById('main-action-btn');
+      const editBtn = document.getElementById('edit-start-btn');
 
-                // Costruisce Manifest JSON dinamico via Blob URL
-                const startUrl = window.location.href.split('#')[0];
-                const manifestObj = {
-                    name: "Digiuno Tracker",
-                    short_name: "Digiuno",
-                    description: "Monitoraggio digiuno intermittente, fasi metaboliche, idratazione e backup JSON offline.",
-                    start_url: startUrl,
-                    display: "standalone",
-                    orientation: "portrait",
-                    background_color: "#0f172a",
-                    theme_color: "#0f172a",
-                    icons: [
-                        {
-                            src: icon192,
-                            sizes: "192x192",
-                            type: "image/png",
-                            purpose: "any maskable"
-                        },
-                        {
-                            src: icon512,
-                            sizes: "512x512",
-                            type: "image/png",
-                            purpose: "any maskable"
-                        }
-                    ]
-                };
+      if (!state.isFasting) {
+        statusTag.textContent = "Finestra Alimentare";
+        statusTag.className = "status-tag eating";
+        digits.textContent = "00:00:00";
+        sub.textContent = `Obiettivo impostato: ${state.targetHours}h`;
+        ring.style.strokeDashoffset = circumference;
+        document.getElementById('start-time-txt').textContent = "--:--";
+        document.getElementById('end-time-txt').textContent = "--:--";
+        btn.textContent = "Inizia Digiuno";
+        btn.className = "btn btn-primary";
+        editBtn.style.display = "none";
+        renderPhases(0);
+        return;
+      }
 
-                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-                const manifestUrl = URL.createObjectURL(manifestBlob);
-                const manifestLink = document.getElementById('pwa-manifest');
-                if (manifestLink) manifestLink.href = manifestUrl;
-            } catch (err) {
-                console.warn("Generazione asset PWA non completata:", err);
-            }
+      const now = Date.now();
+      const elapsedMs = Math.max(0, now - state.startTime);
+      const elapsedSec = Math.floor(elapsedMs / 1000);
+      const elapsedHours = elapsedMs / 3600000;
+      const targetMs = state.targetHours * 3600000;
+
+      const h = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+      const s = String(elapsedSec % 60).padStart(2, '0');
+
+      statusTag.textContent = elapsedMs >= targetMs ? "Obiettivo Raggiunto!" : "In Digiuno";
+      statusTag.className = "status-tag";
+      digits.textContent = `${h}:${m}:${s}`;
+
+      const pct = Math.min(1, elapsedMs / targetMs);
+      ring.style.strokeDashoffset = circumference * (1 - pct);
+
+      if (elapsedMs < targetMs) {
+        const remMin = Math.ceil((targetMs - elapsedMs) / 60000);
+        const remH = Math.floor(remMin / 60);
+        const remM = remMin % 60;
+        sub.textContent = `Mancano ${remH}h ${remM}m (${Math.round(pct * 100)}%)`;
+      } else {
+        const extraMin = Math.floor((elapsedMs - targetMs) / 60000);
+        sub.textContent = `Extra: +${Math.floor(extraMin/60)}h ${extraMin%60}m`;
+      }
+
+      document.getElementById('start-time-txt').textContent = formatTime(state.startTime);
+      document.getElementById('end-time-txt').textContent = formatTime(state.startTime + targetMs);
+      btn.textContent = "Termina Digiuno";
+      btn.className = "btn btn-danger";
+      editBtn.style.display = "inline";
+
+      renderPhases(elapsedHours);
+      checkSmartNotifications(elapsedHours, elapsedMs >= targetMs);
+    }
+
+    // --- MODIFICA INIZIO ---
+    function openEditStart() {
+      if (!state.startTime) return;
+      const d = new Date(state.startTime - new Date().getTimezoneOffset() * 60000);
+      document.getElementById('edit-start-input').value = d.toISOString().slice(0, 16);
+      document.getElementById('edit-start-modal').classList.add('open');
+    }
+
+    function saveNewStart() {
+      const val = document.getElementById('edit-start-input').value;
+      if (val) {
+        const ts = new Date(val).getTime();
+        if (ts <= Date.now()) {
+          state.startTime = ts;
+          saveState();
+          updateTimerUI();
+          showToast("Orario aggiornato");
+        } else {
+          showToast("Non puoi inserire un orario futuro");
         }
+      }
+      closeModal('edit-start-modal');
+    }
 
-        function registerInlineServiceWorker() {
-            if (!('serviceWorker' in navigator)) return;
-            // I Service Worker richiedono contesto sicuro (https o localhost)
-            if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-                return;
-            }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
 
-            try {
-                const swCode = `
-                    const CACHE_NAME = 'digiuno-tracker-pwa-v1';
-                    self.addEventListener('install', (event) => {
-                        self.skipWaiting();
-                        event.waitUntil(
-                            caches.open(CACHE_NAME).then((cache) => {
-                                return cache.addAll([self.location.origin + '/']).catch(() => {});
-                            })
-                        );
-                    });
-                    self.addEventListener('activate', (event) => {
-                        event.waitUntil(self.clients.claim());
-                    });
-                    self.addEventListener('fetch', (event) => {
-                        if (event.request.method !== 'GET') return;
-                        event.respondWith(
-                            caches.match(event.request).then((cached) => {
-                                return cached || fetch(event.request).then((response) => {
-                                    const copy = response.clone();
-                                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-                                    return response;
-                                }).catch(() => cached);
-                            })
-                        );
-                    });
-                `;
-                const swBlob = new Blob([swCode], { type: 'application/javascript' });
-                const swUrl = URL.createObjectURL(swBlob);
-                navigator.serviceWorker.register(swUrl).catch(() => {
-                    // Fallback silenzioso se il browser limita i SW da Blob URL
-                });
-            } catch (err) {
-                console.warn("Registrazione SW ignorata:", err);
-            }
+    // --- NOTIFICHE SMART ---
+    async function toggleNotifications() {
+      if (!("Notification" in window)) {
+        showToast("Notifiche non supportate su questo browser");
+        return;
+      }
+      if (!state.notificationsEnabled) {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          state.notificationsEnabled = true;
+          saveState();
+          updateNotifBtn();
+          sendLocalNotif("Notifiche attivate!", "Ti avviserò alle fasi chiave e per bere acqua.");
+        } else {
+          showToast("Permesso notifiche negato");
         }
+      } else {
+        state.notificationsEnabled = false;
+        saveState();
+        updateNotifBtn();
+        showToast("Notifiche disattivate");
+      }
+    }
 
-        function updatePwaInstallUI() {
-            isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    function updateNotifBtn() {
+      const btn = document.getElementById('notif-btn');
+      if (state.notificationsEnabled) {
+        btn.textContent = "🔔 On";
+        btn.classList.add('active');
+      } else {
+        btn.textContent = "🔔 Off";
+        btn.classList.remove('active');
+      }
+    }
 
-            const topBanner = document.getElementById('topInstallBanner');
-            const standaloneBadge = document.getElementById('standaloneBadge');
-            const headerActionLabel = document.getElementById('headerActionLabel');
-            const pwaStatusTag = document.getElementById('pwaStatusTag');
-            const cardInstallBtn = document.getElementById('cardInstallBtn');
-            const cardInstallBtnLabel = document.getElementById('cardInstallBtnLabel');
-            const pwaInstallCardDesc = document.getElementById('pwaInstallCardDesc');
+    function sendLocalNotif(title, body) {
+      if (state.notificationsEnabled && Notification.permission === "granted") {
+        new Notification(title, { body });
+      }
+    }
 
-            if (isStandaloneMode) {
-                // App già avviata come installata
-                topBanner.classList.add('hidden');
-                standaloneBadge.classList.remove('hidden');
-                headerActionLabel.textContent = "Backup";
-                pwaStatusTag.textContent = "App Installata • Offline Ready";
-                pwaStatusTag.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
-                cardInstallBtnLabel.textContent = "App Già Installata";
-                cardInstallBtn.className = "flex-1 py-3 px-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-center gap-2";
-                pwaInstallCardDesc.textContent = "Stai utilizzando Digiuno Tracker in modalità app autonoma con salvataggio locale permanente.";
-            } else if (deferredPrompt) {
-                // Prompt nativo pronto
-                topBanner.classList.remove('hidden');
-                standaloneBadge.classList.add('hidden');
-                headerActionLabel.textContent = "Installa";
-                pwaStatusTag.textContent = "Pronta per l'installazione";
-                cardInstallBtnLabel.textContent = "Installa App Ora";
-            } else {
-                // Browser standard / iOS / File locale
-                topBanner.classList.add('hidden');
-                standaloneBadge.classList.add('hidden');
-                headerActionLabel.textContent = "Installa";
-                pwaStatusTag.textContent = "Installabile su Home";
-                cardInstallBtnLabel.textContent = "Installa App";
-            }
+    function checkSmartNotifications(elapsedHours, goalReached) {
+      if (!state.notificationsEnabled) return;
+      [12, 16, 24].forEach(h => {
+        if (elapsedHours >= h && !state.notifiedPhases.includes(h)) {
+          state.notifiedPhases.push(h);
+          saveState();
+          sendLocalNotif(`Traguardo ${h} ore raggiunto!`, `Hai superato le ${h} ore di digiuno.`);
         }
+      });
+      if (goalReached && !state.notifiedPhases.includes('goal')) {
+        state.notifiedPhases.push('goal');
+        saveState();
+        sendLocalNotif("Obiettivo Digiuno Completato!", `Hai completato il tuo protocollo da ${state.targetHours} ore.`);
+      }
+      // Promemoria acqua ogni 2 ore
+      if (Date.now() - state.lastWaterNotif >= 7200000) {
+        state.lastWaterNotif = Date.now();
+        saveState();
+        sendLocalNotif("Promemoria Idratazione", "Bevi un bicchiere d'acqua (o acqua frizzante) durante il digiuno!");
+      }
+    }
 
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
-            updatePwaInstallUI();
+    // --- DIARIO ENERGIA, ACQUA & MACRO ---
+    function setMood(mood, btn) {
+      state.currentMood = mood;
+      document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      document.getElementById('mood-saved-txt').textContent = mood;
+      saveState();
+    }
+
+    function addWater(ml) {
+      const log = getTodayLog();
+      log.water = Math.max(0, (log.water || 0) + ml);
+      saveState();
+      renderDailyLog();
+    }
+
+    function toggleElectrolytes() {
+      const log = getTodayLog();
+      log.electrolytes = !log.electrolytes;
+      saveState();
+      renderDailyLog();
+    }
+
+    function saveMacros() {
+      const log = getTodayLog();
+      log.kcal = document.getElementById('kcal-input').value;
+      log.prot = document.getElementById('prot-input').value;
+      saveState();
+      showToast("Macro salvati");
+    }
+
+    function updateWaterGoal() {
+      const val = parseInt(document.getElementById('water-goal-input').value, 10);
+      if (val >= 500) {
+        state.waterGoal = val;
+        saveState();
+        renderDailyLog();
+      }
+    }
+
+    function renderDailyLog() {
+      const log = getTodayLog();
+      document.getElementById('water-ml').textContent = log.water;
+      document.getElementById('water-goal-txt').textContent = state.waterGoal;
+      document.getElementById('water-goal-input').value = state.waterGoal;
+      const pct = Math.min(100, (log.water / state.waterGoal) * 100);
+      document.getElementById('water-bar').style.width = pct + "%";
+
+      const elBtn = document.getElementById('electrolyte-btn');
+      elBtn.textContent = log.electrolytes ? "🧂 Sali: Presi ✓" : "🧂 Sali: No";
+      elBtn.style.borderColor = log.electrolytes ? "var(--primary)" : "var(--border)";
+
+      document.getElementById('kcal-input').value = log.kcal || "";
+      document.getElementById('prot-input').value = log.prot || "";
+    }
+
+    // --- PESO & GRAFICO ---
+    function addWeight() {
+      const val = parseFloat(document.getElementById('weight-input').value);
+      if (!val || val < 20 || val > 350) return;
+      const today = todayKey();
+      const idx = state.weights.findIndex(w => w.date === today);
+      if (idx >= 0) {
+        state.weights[idx].weight = val;
+        state.weights[idx].ts = Date.now();
+      } else {
+        state.weights.push({ date: today, ts: Date.now(), weight: val });
+      }
+      state.weights.sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById('weight-input').value = "";
+      saveState();
+      renderWeights();
+      showToast("Peso registrato!");
+    }
+
+    function deleteWeight(date) {
+      state.weights = state.weights.filter(w => w.date !== date);
+      saveState();
+      renderWeights();
+    }
+
+    function renderWeights() {
+      const list = document.getElementById('weight-list');
+      if (state.weights.length === 0) {
+        document.getElementById('w-start').textContent = "--";
+        document.getElementById('w-current').textContent = "--";
+        document.getElementById('w-diff').textContent = "--";
+        list.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted);">Nessuna pesata registrata.</div>`;
+        drawWeightChart();
+        return;
+      }
+
+      const first = state.weights[0].weight;
+      const last = state.weights[state.weights.length - 1].weight;
+      const diff = (last - first).toFixed(1);
+
+      document.getElementById('w-start').textContent = first.toFixed(1) + " kg";
+      document.getElementById('w-current').textContent = last.toFixed(1) + " kg";
+      const diffEl = document.getElementById('w-diff');
+      diffEl.textContent = (diff > 0 ? "+" : "") + diff + " kg";
+      diffEl.style.color = diff <= 0 ? "var(--primary)" : "var(--warning)";
+
+      list.innerHTML = [...state.weights].reverse().slice(0, 10).map(w => `
+        <div class="hist-item">
+          <div>
+            <div style="font-weight:700;">${w.weight.toFixed(1)} kg</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${w.date}</div>
+          </div>
+          <button class="icon-btn" onclick="deleteWeight('${w.date}')">🗑️</button>
+        </div>
+      `).join('');
+
+      drawWeightChart();
+    }
+
+    function drawWeightChart() {
+      const canvas = document.getElementById('weight-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      if (state.weights.length < 2) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Inserisci almeno 2 pesate per visualizzare il grafico", W / 2, H / 2);
+        return;
+      }
+
+      const data = state.weights.slice(-14);
+      const vals = data.map(d => d.weight);
+      const min = Math.min(...vals) - 0.5;
+      const max = Math.max(...vals) + 0.5;
+      const pad = 26;
+
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+
+      data.forEach((d, i) => {
+        const x = pad + (i / (data.length - 1)) * (W - pad * 2);
+        const y = H - pad - ((d.weight - min) / (max - min)) * (H - pad * 2);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      data.forEach((d, i) => {
+        const x = pad + (i / (data.length - 1)) * (W - pad * 2);
+        const y = H - pad - ((d.weight - min) / (max - min)) * (H - pad * 2);
+        ctx.fillStyle = "#22d3ee";
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(d.weight.toFixed(1), x, y - 9);
+      });
+    }
+
+    // --- CALENDARIO & STORICO ---
+    function changeMonth(delta) {
+      calDate.setMonth(calDate.getMonth() + delta);
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('calendar-grid');
+      const year = calDate.getFullYear();
+      const month = calDate.getMonth();
+      const monthName = calDate.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+      document.getElementById('cal-month-label').textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+      const dows = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+      let html = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const offset = firstDay === 0 ? 6 : firstDay - 1;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      for (let i = 0; i < offset; i++) {
+        html += `<div class="cal-day empty"></div>`;
+      }
+
+      const todayStr = todayKey();
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const fastsOnDay = state.history.filter(h => todayKey(new Date(h.end)) === dateStr);
+        let cls = "cal-day";
+        if (dateStr === todayStr) cls += " today";
+        if (fastsOnDay.some(f => f.durationHours >= f.targetHours)) cls += " done";
+        else if (fastsOnDay.length > 0) cls += " partial";
+        html += `<div class="${cls}">${day}</div>`;
+      }
+
+      grid.innerHTML = html;
+    }
+
+    function calculateStreaks() {
+      const completedDates = [...new Set(
+        state.history
+          .filter(h => h.durationHours >= h.targetHours)
+          .map(h => todayKey(new Date(h.end)))
+      )].sort();
+
+      if (completedDates.length === 0) return { current: 0, best: 0 };
+
+      let best = 1, cur = 1;
+      for (let i = 1; i < completedDates.length; i++) {
+        const prev = new Date(completedDates[i - 1]);
+        const curr = new Date(completedDates[i]);
+        const diffDays = Math.round((curr - prev) / 86400000);
+        if (diffDays === 1) {
+          cur++;
+          best = Math.max(best, cur);
+        } else {
+          cur = 1;
+        }
+      }
+
+      const lastDate = new Date(completedDates[completedDates.length - 1]);
+      const today = new Date(todayKey());
+      const gap = Math.round((today - lastDate) / 86400000);
+      return { current: gap <= 1 ? cur : 0, best };
+    }
+
+    function deleteHistoryItem(id) {
+      state.history = state.history.filter(h => h.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function renderHistory() {
+      const streaks = calculateStreaks();
+      document.getElementById('streak-badge').textContent = streaks.current;
+      document.getElementById('stat-best-streak').textContent = streaks.best + "g";
+      document.getElementById('stat-total-fasts').textContent = state.history.length;
+
+      const avg = state.history.length
+        ? (state.history.reduce((s, h) => s + h.durationHours, 0) / state.history.length).toFixed(1)
+        : 0;
+      document.getElementById('stat-avg-hours').textContent = avg + "h";
+
+      const list = document.getElementById('history-list');
+      if (state.history.length === 0) {
+        list.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted);">Nessun digiuno completato ancora.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.history.map(h => `
+        <div class="hist-item">
+          <div>
+            <div class="hist-dur">${h.durationHours} ore <span style="font-size:0.75rem; color:var(--text-muted); font-weight:500;">/ ${h.targetHours}h</span></div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${formatTime(h.start)} → ${formatTime(h.end)}</div>
+            ${h.mood ? `<div style="font-size:0.75rem; color:var(--accent); margin-top:2px;">${h.mood}</div>` : ''}
+          </div>
+          <button class="icon-btn" onclick="deleteHistoryItem(${h.id})">🗑️</button>
+        </div>
+      `).join('');
+    }
+
+    // --- BACKUP & NAVIGAZIONE ---
+    function exportBackup() {
+      const json = JSON.stringify(state);
+      navigator.clipboard?.writeText(json);
+      const blob = new Blob([json], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `digiuno_backup_${todayKey()}.json`;
+      a.click();
+      showToast("Backup scaricato e copiato negli appunti!");
+    }
+
+    function toggleImportBox() {
+      const box = document.getElementById('import-box');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function importBackup() {
+      try {
+        const parsed = JSON.parse(document.getElementById('import-text').value.trim());
+        if (parsed && typeof parsed === 'object') {
+          state = { ...DEFAULT_STATE, ...parsed };
+          saveState();
+          renderAll();
+          showToast("Dati ripristinati con successo!");
+          document.getElementById('import-box').style.display = 'none';
+        }
+      } catch (e) {
+        showToast("Errore: testo JSON non valido");
+      }
+    }
+
+    function resetAllData() {
+      if (confirm("Vuoi davvero cancellare tutto lo storico, i pesi e le impostazioni?")) {
+        localStorage.removeItem('digiuno_tracker_v2');
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        renderAll();
+        showToast("Dati azzerati");
+      }
+    }
+
+    function switchTab(tabName, btn) {
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+      document.getElementById(`tab-${tabName}`).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (tabName === 'weight') drawWeightChart();
+      if (tabName === 'history') renderCalendar();
+    }
+
+    function renderAll() {
+      updateNotifBtn();
+      document.getElementById('goal-label').textContent = `Obiettivo: ${state.targetHours} ore`;
+      document.querySelectorAll('.proto-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.hours) === state.targetHours);
+      });
+      if (state.currentMood) {
+        document.getElementById('mood-saved-txt').textContent = state.currentMood;
+        document.querySelectorAll('.mood-btn').forEach(b => {
+          b.classList.toggle('selected', b.dataset.mood === state.currentMood);
         });
+      }
+      renderDailyLog();
+      renderWeights();
+      renderCalendar();
+      renderHistory();
+      updateTimerUI();
+    }
 
-        window.addEventListener('appinstalled', () => {
-            deferredPrompt = null;
-            updatePwaInstallUI();
-            showToast("Digiuno Tracker installata con successo!");
-        });
+    renderAll();
+    setInterval(updateTimerUI, 1000);
+  </script>
+</body>
+</html>
 
-        async function triggerPwaInstall() {
-            if (isStandaloneMode) {
-                showToast("L'app è già installata sul dispositivo!");
-                return;
-            }
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                const choiceResult = await deferredPrompt.userChoice;
-                if (choiceResult.outcome === 'accepted') {
-                    showToast("Installazione avviata...");
-                }
-                deferredPrompt = null;
-                updatePwaInstallUI();
-            } else {
-                openModal('installGuideModal');
-            }
-        }
-
-        function handleHeaderQuickAction() {
-            if (isStandaloneMode) {
-                switchTab('history');
-            } else {
-                triggerPwaInstall();
-            }
-        }
-
-        /**
-         * =========================================================================
-         * 2. FASI METABOLICHE DEL DIGIUNO
-         * =========================================================================
-         */
-        const METABOLIC_STAGES = [
-            {
-                minHours: 0,
-                maxHours: 4,
-                title: "Digestione & Insulina",
-                badge: "0 – 4h",
-                dotColor: "bg-sky-400",
-                desc: "Il corpo digerisce e assorbe i nutrienti dell'ultimo pasto. I livelli di glucosio nel sangue e insulina salgono per immagazzinare energia."
-            },
-            {
-                minHours: 4,
-                maxHours: 12,
-                title: "Glicemia in calo",
-                badge: "4 – 12h",
-                dotColor: "bg-teal-400",
-                desc: "L'insulina scende gradualmente. L'organismo inizia ad attingere alle riserve di glicogeno nel fegato per mantenere stabile la glicemia."
-            },
-            {
-                minHours: 12,
-                maxHours: 16,
-                title: "Inizio Chetosi & Lipolisi",
-                badge: "12 – 16h",
-                dotColor: "bg-emerald-400",
-                desc: "Le scorte di glicogeno si esauriscono: il metabolismo attiva la lipolisi, scomponendo i grassi in corpi chetonici come carburante."
-            },
-            {
-                minHours: 16,
-                maxHours: 24,
-                title: "Autofagia & Brucia Grassi",
-                badge: "16 – 24h",
-                dotColor: "bg-cyan-400",
-                desc: "Si attiva l'autofagia: le cellule riciclano proteine danneggiate e scarti. Aumenta l'ormone della crescita (HGH) proteggendo i muscoli."
-            },
-            {
-                minHours: 24,
-                maxHours: 9999,
-                title: "Autofagia Profonda",
-                badge: "24h+",
-                dotColor: "bg-indigo-400",
-                desc: "Massima efficienza nel rinnovamento cellulare, riduzione dei marcatori infiammatori e chetosi profonda sostenuta."
-            }
-        ];
-
-        /**
-         * =========================================================================
-         * 3. STATO APPLICAZIONE & PERSISTENZA LOCALSTORAGE
-         * =========================================================================
-         */
-        const STORAGE_KEY = 'digiuno_tracker_pwa_v1';
-        const RING_CIRCUMFERENCE = 2 * Math.PI * 112; // ~703.71
-
-        let appState = {
-            isFasting: false,
-            startTime: null,
-            targetHours: 16,
-            protocolMode: 'fixed', // 'fixed' | 'open'
-            protocolLabel: '16:8 Classico',
-            timerDisplayMode: 'elapsed', // 'elapsed' | 'remaining'
-            hydration: {
-                date: getTodayDateString(),
-                ml: 0,
-                goal: 2500,
-                electrolytes: 0
-            },
-            history: []
-        };
-
-        let timerInterval = null;
-        let pendingImportData = null;
-
-        function getTodayDateString() {
-            const now = new Date();
-            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        }
-
-        function loadState() {
-            try {
-                // Migrazione eventuale da versione precedente se presente
-                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('digiuno_tracker_data_v2');
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    appState = {
-                        ...appState,
-                        ...parsed,
-                        hydration: {
-                            ...appState.hydration,
-                            ...(parsed.hydration || {})
-                        },
-                        history: Array.isArray(parsed.history) ? parsed.history : []
-                    };
-                }
-                if (appState.hydration.date !== getTodayDateString()) {
-                    appState.hydration.date = getTodayDateString();
-                    appState.hydration.ml = 0;
-                    appState.hydration.electrolytes = 0;
-                    saveState();
-                }
-            } catch (err) {
-                console.error("Errore lettura localStorage:", err);
-            }
-        }
-
-        function saveState() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-            } catch (err) {
-                console.error("Errore salvataggio localStorage:", err);
-            }
-        }
-
-        let toastTimeout = null;
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            const msgEl = document.getElementById('toastMessage');
-            msgEl.textContent = message;
-            toast.classList.remove('opacity-0', '-translate-y-3');
-            toast.classList.add('opacity-100', 'translate-y-0');
-
-            if (toastTimeout) clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => {
-                toast.classList.add('opacity-0', '-translate-y-3');
-                toast.classList.remove('opacity-100', 'translate-y-0');
-            }, 2800);
-        }
-
-        // ==================== NAVIGAZIONE BOTTOM TAB BAR ====================
-        function switchTab(tabName) {
-            const tabs = ['timer', 'phases', 'history'];
-            tabs.forEach(t => {
-                const section = document.getElementById(`tab-${t}`);
-                const navBtn = document.getElementById(`nav-${t}`);
-                if (t === tabName) {
-                    section.classList.remove('hidden');
-                    navBtn.classList.remove('text-slate-400');
-                    navBtn.classList.add('text-emerald-400');
-                } else {
-                    section.classList.add('hidden');
-                    navBtn.classList.add('text-slate-400');
-                    navBtn.classList.remove('text-emerald-400');
-                }
-            });
-
-            if (tabName === 'phases') renderPhasesTimeline();
-            if (tabName === 'history') renderHistoryAndStats();
-        }
-
-        // ==================== PROTOCOLLI ====================
-        function initProtocolButtons() {
-            document.querySelectorAll('.proto-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const hours = parseInt(btn.getAttribute('data-hours'), 10);
-                    const mode = btn.getAttribute('data-mode') || 'fixed';
-                    const label = btn.getAttribute('data-label');
-                    setProtocol(hours, mode, label);
-                });
-            });
-            updateProtocolUI();
-        }
-
-        function setProtocol(hours, mode, label) {
-            appState.targetHours = hours;
-            appState.protocolMode = mode;
-            appState.protocolLabel = label;
-            saveState();
-            updateProtocolUI();
-            updateTimerUI();
-            showToast(`Protocollo: ${label}`);
-        }
-
-        function updateProtocolUI() {
-            document.getElementById('protocolBadge').textContent = appState.protocolLabel;
-            document.querySelectorAll('.proto-btn').forEach(btn => {
-                const h = parseInt(btn.getAttribute('data-hours'), 10);
-                const m = btn.getAttribute('data-mode') || 'fixed';
-                const isSelected = (h === appState.targetHours && m === appState.protocolMode);
-
-                if (isSelected) {
-                    btn.className = "proto-btn py-2.5 rounded-xl text-xs font-bold transition bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 shadow-md shadow-emerald-500/20";
-                } else {
-                    btn.className = "proto-btn py-2.5 rounded-xl text-xs font-bold transition bg-slate-800/80 text-slate-300 hover:bg-slate-800";
-                }
-            });
-        }
-
-        // ==================== TIMER & FASI METABOLICHE ====================
-        function toggleTimerDisplayMode() {
-            appState.timerDisplayMode = appState.timerDisplayMode === 'elapsed' ? 'remaining' : 'elapsed';
-            saveState();
-            updateTimerUI();
-        }
-
-        function formatHMS(ms) {
-            const totalSec = Math.max(0, Math.floor(ms / 1000));
-            const h = Math.floor(totalSec / 3600);
-            const m = Math.floor((totalSec % 3600) / 60);
-            const s = totalSec % 60;
-            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-        }
-
-        function formatHM(ms) {
-            const totalMin = Math.max(0, Math.floor(ms / 60000));
-            const h = Math.floor(totalMin / 60);
-            const m = totalMin % 60;
-            return `${h}h ${String(m).padStart(2, '0')}m`;
-        }
-
-        function formatFriendlyDateTime(ts) {
-            if (!ts) return '--:--';
-            const d = new Date(ts);
-            const now = new Date();
-            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-            const targetDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-            const diffDays = Math.round((targetDay - today) / 86400000);
-
-            const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-            if (diffDays === 0) return `Oggi, ${time}`;
-            if (diffDays === -1) return `Ieri, ${time}`;
-            if (diffDays === 1) return `Domani, ${time}`;
-            return `${d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short' })}, ${time}`;
-        }
-
-        function updateTimerUI() {
-            const ring = document.getElementById('progressRing');
-            const statusPill = document.getElementById('statusPill');
-            const modeLabel = document.getElementById('timerModeLabel');
-            const digits = document.getElementById('mainTimerDigits');
-            const percentBadge = document.getElementById('percentBadge');
-            const subInfo = document.getElementById('subTimerInfo');
-            const startText = document.getElementById('startTimeText');
             const endLabelText = document.getElementById('endLabelText');
             const endText = document.getElementById('endTimeText');
             const editStartBtn = document.getElementById('editStartBtn');
